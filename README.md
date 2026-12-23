@@ -15,8 +15,11 @@ Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie p
 - **Składniki w locie** w przejściach między kolorami, tam gdzie nie ma tekstu (`site/Toss.tsx`)
 - **Opis klienta** jak relacja w telefonie: pięć ujęć, które same idą dalej, a nad tekstem nakrywa się stół. Przytrzymanie zatrzymuje, palec przesuwa, słowa z podkreśleniem to przyciski (`site/Story.tsx`)
 - **Menu**: pięć talerzy = pięć grup, rozwijana lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz (`site/MenuSection.tsx`, `lib/dietary.ts`)
-- **„Ile masz głodu?"** układa zamówienie z żywego menu (`site/Hunger.tsx`, `lib/hunger.ts`)
-- **Kontakt**: sama wiadomość, bez rezerwacji stolika. Kopertą jest pudełko z całą pizzą w 3D: każde pole dorzuca składnik, wiadomość pisze się na wieku, dotknięty kawałek ciągnie za sobą ser, po wysłaniu wieko się zamyka (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
+- **„Ile masz głodu?"** układa zamówienie z żywego menu. Dopóki nikt nie dotknie suwaka, poziomy przenikają się same, a pizza znika kęs po kęsie (`site/PizzaBites.tsx`); dotknięcie, klawiatura albo pauza oddają ster gościowi (`site/Hunger.tsx`, `lib/hunger.ts`)
+- **Kontakt**: sama wiadomość, bez rezerwacji stolika. Kopertą jest pudełko z całą pizzą w 3D: każde pole dorzuca składnik, wiadomość pisze się na wieku, dotknięty kawałek ciągnie za sobą ser. Pudełko otwiera się, gdy widać go choć trochę, w stałym tempie także na wolnym telefonie; po wysłaniu wieko się zamyka i ląduje na nim pieczęć z imieniem (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
+- **Informacje** w ramkach jak etykiety (`.label` w `globals.css`, `site/GoodToKnow.tsx`)
+- **Okna z morfem**: alergeny, rady, dania tygodnia, prywatność, regulamin i cookie wyrastają z klikniętego przycisku i do niego wracają (`site/Morph.tsx`)
+- **Stopka** (`site/Footer.tsx`): nawigacja, kontakt, dokumenty i pizza, którą można zjeść. Teksty prawne są w rejestrze (`legal.*`), nazwa firmy i P. IVA w panelu: Sito → Contatti
 - **Wi-Fi**: jeden przycisk. Kopiuje hasło, na Androidzie otwiera ustawienia Wi-Fi, na iPhonie wystarczy przytrzymać kod (`site/Wifi.tsx`). Strona nie może sama połączyć telefonu z siecią, przeglądarki na to nie pozwalają. Hasło wpisuje się w `/admin` → Sito; dopóki pole jest puste, strona mówi, że hasło podaje obsługa
 
 ## Zdjęcia dań

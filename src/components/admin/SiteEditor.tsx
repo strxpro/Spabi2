@@ -345,6 +345,7 @@ const INFO: Record<keyof Info, [string, string?]> = {
   mapsQuery: ["Indirizzo per Google Maps", "Quello che scriveresti nella ricerca di Maps"],
   facebook: ["Facebook", "Link completo. Vuoto: l'icona non si vede"], instagram: ["Instagram", "Link completo. Vuoto: l'icona non si vede"],
   wifiName: ["Nome del Wi-Fi"], wifiPassword: ["Password del Wi-Fi", "Vuota: sul sito c'è scritto di chiederla al tavolo"], cover: ["Coperto e servizio, € a persona"],
+  company: ["Ragione sociale", "Il nome vero dell'azienda, per il fondo pagina e la privacy"], vat: ["Partita IVA", "Obbligatoria sul sito in Italia. Vuota: non si vede"],
 };
 
 function Data({ c, save }: { c: SiteContent; save: Save }) {

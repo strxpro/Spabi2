@@ -8,11 +8,12 @@ import {
  * PUDEŁKO NA PIZZĘ jako koperta (Three.js, ładowane dopiero, gdy ktoś zbliża się do kontaktu).
  * Pizza jest cała od początku. Każde wypełnione pole dorzuca składnik (imię bazylię, wiadomość salami i wiórki sera
  * z każdą literą, numer oliwki, e-mail papryczki), a wiadomość pisze się po wewnętrznej stronie wieka.
+ * Pudełko czeka zamknięte, a gdy wjedzie na ekran, wieko odskakuje, bucha para i pizza lekko podskakuje.
  * Dotknięcie wyciąga kawałek i ciągnie się za nim ser. Przy wysyłaniu wieko się zamyka, po wysłaniu pudełko podskakuje.
  */
 
 export type BoxMode = "open" | "sending" | "sent" | "error";
-export type BoxState = { mode: BoxMode; name: string; phone: boolean; email: boolean; body: string; hint: string };
+export type BoxState = { mode: BoxMode; name: string; phone: boolean; email: boolean; body: string; hint: string; thanks: string };
 export type Box = { set: (s: BoxState) => void; dispose: () => void };
 
 const S = 4; // bok pudełka
@@ -21,24 +22,32 @@ const OPEN = 1.76; // kąt wieka w radianach
 const N = 8;
 const R = 1.8; // promień pizzy
 
-const kraft = (size: number, base: string, seed = 7) => {
+let fibre: HTMLCanvasElement | null = null;
+/** Papier: włókna rysujemy raz (512 px), potem ta sama próbka leży na różnych kolorach. Liczy się milisekundy, nie sekundy. */
+const kraft = (size: number, base: string) => {
+  if (!fibre) {
+    fibre = document.createElement("canvas");
+    fibre.width = fibre.height = 512;
+    const g = fibre.getContext("2d")!;
+    let r = 7;
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (const c of ["rgba(255,238,205,.13)", "rgba(96,58,24,.12)"]) {
+      g.strokeStyle = c;
+      g.beginPath();
+      for (let i = 0; i < 700; i++) {
+        const x = rnd() * 512, y = rnd() * 512, a = rnd() * 6.28, l = 4 + rnd() * 14;
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      }
+      g.stroke();
+    }
+  }
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const g = c.getContext("2d")!;
   g.fillStyle = base;
   g.fillRect(0, 0, size, size);
-  let r = seed;
-  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  // włókna papieru
-  for (let i = 0; i < size * 3; i++) {
-    g.strokeStyle = rnd() > 0.5 ? "rgba(255,238,205,.10)" : "rgba(96,58,24,.10)";
-    g.lineWidth = 0.6 + rnd();
-    const x = rnd() * size, y = rnd() * size, a = rnd() * 6.28, l = 4 + rnd() * 14;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    g.stroke();
-  }
+  for (let x = 0; x < size; x += 512) for (let y = 0; y < size; y += 512) g.drawImage(fibre, x, y);
   return { c, g };
 };
 const tex = (c: HTMLCanvasElement, an = 4) => {
@@ -145,7 +154,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
 
   const outer = kraft(512, "#c8965c");
   const card = keep(new MeshStandardMaterial({ map: keep(tex(outer.c)), roughness: 0.92 }));
-  const inner = keep(new MeshStandardMaterial({ map: keep(tex(kraft(512, "#dcb482", 11).c)), roughness: 0.95 }));
+  const inner = keep(new MeshStandardMaterial({ map: keep(tex(kraft(512, "#dcb482").c)), roughness: 0.95 }));
   const root = new Group();
   scene.add(root);
 
@@ -170,7 +179,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   wall(S, T, 0, S / 2, [card, card, card, card, card, inner]);
 
   // papier pod pizzą
-  const paper = kraft(512, "#fbf1e2", 3);
+  const paper = kraft(512, "#fbf1e2");
   paper.g.fillStyle = "rgba(213,18,30,.10)";
   for (let i = 0; i < 8; i++) { paper.g.fillRect(i * 64, 0, 32, 512); paper.g.fillRect(0, i * 64, 512, 32); }
   const sheet = mesh(new PlaneGeometry(S * 0.95, S * 0.95), keep(new MeshStandardMaterial({ map: keep(tex(paper.c)), roughness: 0.8 })), false);
@@ -195,15 +204,12 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   const UP = new Vector3(0, 1, 0);
   const slices = Array.from({ length: N }, (_, n) => {
     const m = mesh(slice(n, px), dough);
-    const y = spring(5, 95, 11);
-    m.visible = false;
+    const y = spring(0, 210, 13);
     root.add(m);
     const a = ((n + 0.5) / N) * Math.PI * 2;
     const dir = new Vector3(Math.cos(a), 0, -Math.sin(a));
-    return { m, y, wait: 0, a, dir, axis: new Vector3().crossVectors(dir, UP), pull: spring(0, 34, 8.2) };
+    return { m, y, wait: 0, a, dir, axis: new Vector3().crossVectors(dir, UP), pull: spring(0, 62, 11) };
   });
-  /** Kolejność lądowania: naprzemiennie, żeby pizza rosła z obu stron. */
-  const ORDER = [6, 2, 5, 1, 7, 3, 4, 0];
 
   // ser, który ciągnie się między wyjętym kawałkiem a resztą pizzy
   const thread = keep(new CylinderGeometry(1, 1, 1, 7, 12, true));
@@ -228,7 +234,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   lid.position.set(0, H + 0.01, -S / 2);
   root.add(lid);
   const L = S + 0.12;
-  const print = kraft(1024, "#c8965c", 5);
+  const print = kraft(1024, "#c8965c");
   if (logo) {
     const w = 800, h = (w * logo.height) / logo.width;
     print.g.drawImage(logo, 112, 512 - h / 2, w, h);
@@ -249,13 +255,54 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   flap(L, T, 0, L, [card, card, card, card, card, inner]);
   flap(T, L, -L / 2, L / 2, [inner, card, card, card, card, card]);
   flap(T, L, L / 2, L / 2, [card, inner, card, card, card, card]);
-  const note = kraft(1024, "#e3bd8c", 9);
+  const note = kraft(1024, "#e3bd8c");
   const blank = note.g.getImageData(0, 0, 1024, 1024);
   const noteMap = keep(tex(note.c, 8));
   const letter = mesh(new PlaneGeometry(S * 0.98, S * 0.98), keep(new MeshStandardMaterial({ map: noteMap, roughness: 0.95 })), false);
   letter.rotation.x = Math.PI / 2;
   letter.position.set(0, -0.004, L / 2);
   lid.add(letter);
+
+  // pieczęć „Grazie!": po wysłaniu ląduje na wieku i zamyka sprawę
+  const seal = document.createElement("canvas");
+  seal.width = seal.height = 512;
+  const sealMap = keep(tex(seal, 8));
+  const stamp = (name: string, word: string) => {
+    const g = seal.getContext("2d")!;
+    g.clearRect(0, 0, 512, 512);
+    g.fillStyle = o.red;
+    g.beginPath();
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * Math.PI * 2, q = 236 + Math.cos(a * 18) * 11;
+      g.lineTo(256 + Math.cos(a) * q, 256 + Math.sin(a) * q);
+    }
+    g.fill();
+    g.strokeStyle = "rgba(255,255,255,.75)";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(256, 256, 200, 0, 7);
+    g.stroke();
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const fit = (t: string, px: number, max: number) => {
+      do { g.font = `850 ${px}px ${o.font}`; px -= 4; } while (g.measureText(t).width > max && px > 24);
+      return px;
+    };
+    fit(word, 100, 340);
+    g.fillText(word, 256, name ? 228 : 260);
+    if (name) {
+      fit(name, 62, 310);
+      g.fillText(name, 256, 318);
+    }
+    sealMap.needsUpdate = true;
+  };
+  const sticker = mesh(new PlaneGeometry(1.75, 1.75), keep(new MeshStandardMaterial({ map: sealMap, transparent: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 })), false);
+  sticker.position.set(1.02, T + 0.012, L - 1);
+  sticker.rotation.set(-Math.PI / 2, 0, 0.24);
+  sticker.visible = false;
+  lid.add(sticker);
+  const press = spring(3, 190, 15);
 
   // para znad pizzy
   const puff = document.createElement("canvas");
@@ -315,6 +362,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   const grana = new InstancedMesh(keep(new BoxGeometry(0.1, 0.014, 0.055)), keep(new MeshStandardMaterial({ color: 0xfff0c9, roughness: 0.6 })), FL);
   grana.castShadow = true;
   grana.frustumCulled = false;
+  grana.visible = false;
   root.add(grana);
   trash.push(grana);
   const flakes = Array.from({ length: FL }, (_, i) => {
@@ -326,13 +374,13 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   });
   const gone = new Matrix4().makeScale(0, 0, 0);
 
-  const hinge = spring(OPEN, 70, 11);
+  const hinge = spring(0, 105, 12.5);
   const read = spring(0, 16, 8); // lekkie wychylenie kamery do wieka, gdy ktoś pisze
   const hop = spring(0, 130, 9);
   const turn = spring(0, 26, 6.5);
   const drag = spring(0, 60, 13);
-  const view = spring(0, 24, 9.5); // 0 = otwarte, 1 = patrzymy na logo z góry
-  let st: BoxState = { mode: "open", name: "", phone: false, email: false, body: "", hint: "" };
+  const view = spring(1, 46, 13); // 0 = otwarte, 1 = patrzymy na logo z góry
+  let st: BoxState = { mode: "open", name: "", phone: false, email: false, body: "", hint: "", thanks: "" };
   let shake = 0, landed = false, lively = 0, wrote = -9, next = 0, idle = 0;
 
   const wrap = (s: string, w: number) => {
@@ -379,6 +427,9 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
 
   const place = () => {
     lid.rotation.x = -hinge.x;
+    sticker.visible = st.mode === "sent" && press.x < 2.9;
+    sticker.scale.setScalar(Math.max(0.01, press.x));
+    sticker.position.y = T + 0.012 + Math.max(0, press.x - 1) * 0.9;
     root.position.y = Math.max(0, hop.x);
     root.rotation.z = shake ? Math.sin(shake * 34) * 0.07 * shake : 0;
     // kamera: z góry na całą pizzę i wieko, a po wysłaniu na logo
@@ -389,7 +440,6 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
     cam.lookAt(0, ly, lz);
     for (const s of slices) {
       const y = Math.max(0, s.y.x), p = s.pull.x;
-      s.m.visible = s.y.x < 4.8;
       s.m.position.copy(s.dir).multiplyScalar(0.74 * p * p); // najpierw w górę, potem w bok: brzeg nie przechodzi przez ściankę
       s.m.position.y = T + 0.02 + y + Math.max(0, 1.08 * p);
       // kawałek przechyla się wierzchem do patrzącego
@@ -401,11 +451,13 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
       q.m.position.set(q.x, q.h + Math.max(0, q.y.x), q.z);
       q.m.rotation.y = q.turn + Math.max(0, q.y.x) * q.spin;
     }
-    flakes.forEach((f, i) => {
-      if (f.on) M.multiplyMatrices(f.s.m.matrix, f.at).setPosition(P.setFromMatrixPosition(M).add(Q.set(0, f.y, 0)));
-      grana.setMatrixAt(i, f.on ? M : gone);
-    });
-    grana.instanceMatrix.needsUpdate = true;
+    if (grana.visible) {
+      flakes.forEach((f, i) => {
+        if (f.on) M.multiplyMatrices(f.s.m.matrix, f.at).setPosition(P.setFromMatrixPosition(M).add(Q.set(0, f.y, 0)));
+        grana.setMatrixAt(i, f.on ? M : gone);
+      });
+      grana.instanceMatrix.needsUpdate = true;
+    }
     // ser: od brzegu sąsiada do brzegu wyjętego kawałka
     const s = slices[held];
     for (const c of threads) {
@@ -420,7 +472,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
       const len = V.length();
       if (len > c.max && !c.cut) c.cut = 0.001;
       c.m.visible = c.cut < 1;
-      const w = c.fat * Math.min(1.15, Math.sqrt(0.42 / Math.max(0.1, len))) * (1 - c.cut);
+      const w = c.fat * Math.min(1.15, Math.sqrt(0.42 / Math.max(0.1, len))) * (1 - c.cut) * Math.min(1, Math.max(0, (p - 0.03) / 0.2)); // gdy kawałek wraca, ser wtapia się z powrotem
       // zerwany ser wraca do kawałka
       c.m.position.copy(P).lerp(Q, 0.5 + c.cut * 0.5);
       c.m.quaternion.setFromUnitVectors(UP, V.normalize());
@@ -441,26 +493,62 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
     lively = time + 4;
     idle = time + 10;
   };
+  /** Otwarcie: wieko, para i pizza, która podskakuje od podmuchu. Całość trwa niecałą sekundę. */
+  let burst = 0;
   const land = () => {
     if (landed) return;
     landed = true;
-    ORDER.forEach((id, i) => { const s = slices[id]; s.y.x = 2.8; s.y.to = 0; s.wait = i * 0.1; });
+    if (st.mode === "sending" || st.mode === "sent") return;
+    hinge.to = OPEN;
+    view.to = 0;
     lively = time + 3;
-    idle = time + 3.2;
-    if (o.reduce) still();
+    idle = time + 1.15;
+    if (o.reduce) return still();
+    hinge.v = 5;
+    hop.v = 2.6;
+    burst = 1;
+    slices.forEach((s, i) => { s.wait = 0.16 + (i % 4) * 0.035; s.y.v = 5.2 + (i % 3) * 0.9; });
+  };
+  /** Poza ekranem, gdy nikt nic nie pisał, pudełko cicho się zamyka i przy powrocie otwiera się od nowa. */
+  const shutQuietly = () => {
+    if (!landed || o.reduce || st.mode !== "open" || st.name || st.body || st.phone || st.email) return;
+    landed = false;
+    back = 0;
+    for (const x of [hinge, hop]) { x.x = x.to = 0; x.v = 0; }
+    view.x = view.to = 1;
+    view.v = 0;
+    for (const s of slices) { s.pull.x = s.pull.to = s.pull.v = 0; s.y.x = s.y.v = 0; }
   };
 
   let raf = 0, seen = false, last = 0, time = 0, tick = 0;
   let from: number | null = null, base = 0;
+  /** Słabszy telefon: po pół sekundy zbyt wolnych klatek rysujemy mniej punktów i prostszy cień, zamiast zwalniać. */
+  let slow = 0, level = 0;
+  const tune = (gap: number) => {
+    if (level > 1 || gap > 0.4) return;
+    slow = Math.max(0, slow + (gap > 0.026 ? 1 : -0.6));
+    if (slow < 14) return;
+    slow = 0;
+    level++;
+    gl.setPixelRatio(level === 1 ? Math.min(1.35, window.devicePixelRatio || 1) : 1);
+    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    size();
+  };
   const frame = (now: number) => {
     raf = 0;
-    const dt = Math.min(0.034, (now - last) / 1000 || 0.016);
+    // prawdziwy czas, także gdy telefon rysuje 15 klatek na sekundę: ruch ma stałe tempo, tylko mniej klatek
+    const gap = (now - last) / 1000 || 0.016;
+    const dt = Math.min(0.12, gap);
     last = now;
     time += dt;
-    // dwa kroki na klatkę: sprężyny nie wariują przy 30 klatkach
-    for (let k = 0; k < 2; k++) {
-      const d = dt / 2;
+    tune(gap);
+    const sub = Math.ceil(dt / 0.009);
+    for (let k = 0; k < sub; k++) {
+      const d = dt / sub;
       hinge.step(d); hop.step(d); turn.step(d); drag.step(d); view.step(d); read.step(d);
+      if (st.mode === "sent") press.step(d);
       for (const s of slices) { s.pull.step(d); if (s.wait > 0) s.wait -= d; else s.y.step(d); }
       for (const q of tops) if (q.wait > 0) q.wait -= d; else q.y.step(d);
     }
@@ -475,12 +563,13 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
     if (time > back) slices[held].pull.to = 0;
     shake = Math.max(0, shake - dt * 1.5);
     root.rotation.y = -0.16 * (1 - view.x) + Math.sin(time * 0.55) * 0.13 + turn.x + drag.x;
-    const hot = hinge.x > 1 && landed;
+    const hot = hinge.x > 0.5 && landed;
+    burst = Math.max(0, burst - dt * 0.7);
     for (const p of steam) {
-      p.p = (p.p + dt * 0.2) % 1;
+      p.p = (p.p + dt * (0.2 + burst * 0.75)) % 1;
       p.s.position.set(p.x + Math.sin(time + p.x * 5) * 0.18, 0.5 + p.p * 2.3, p.z - p.p * 0.3);
-      p.s.scale.setScalar(0.7 + p.p * 1.5);
-      p.s.material.opacity = hot ? Math.sin(p.p * Math.PI) * 0.34 : p.s.material.opacity * 0.9;
+      p.s.scale.setScalar((0.7 + p.p * 1.5) * (1 + burst * 0.7));
+      p.s.material.opacity = hot ? Math.sin(p.p * Math.PI) * (0.32 + burst * 0.45) : p.s.material.opacity * 0.9;
     }
     for (const b of bits) {
       if (!b.m.visible) continue;
@@ -510,7 +599,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   };
   const ro = new ResizeObserver(size);
   ro.observe(canvas);
-  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (e.intersectionRatio > 0.4) land(); if (seen) wake(); else { cancelAnimationFrame(raf); raf = 0; } }, { threshold: [0, 0.41] });
+  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (e.intersectionRatio > 0.3) land(); if (!seen) shutQuietly(); if (seen) wake(); else { cancelAnimationFrame(raf); raf = 0; } }, { threshold: [0, 0.31] });
   io.observe(canvas);
 
   // obracanie palcem
@@ -554,14 +643,20 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
         q.wait = k++ * 0.07;
         if (q.on) { q.y.x = 3.2; q.y.v = 0; }
       }
+      grana.visible = n.body.length > 0;
       const letters = Math.min(FL, Math.round(n.body.length * 1.1));
       flakes.forEach((f, i) => { const on = i < letters; if (on !== f.on) { f.on = on; f.y = 2.6 + (i % 5) * 0.16; f.v = 0; } });
       if (was.mode !== n.mode) {
         const shut = n.mode === "sending" || n.mode === "sent";
         if (shut) back = 0;
-        hinge.to = shut ? 0 : OPEN;
-        view.to = shut ? 1 : 0;
+        hinge.to = shut || !landed ? 0 : OPEN;
+        view.to = shut || !landed ? 1 : 0;
         if (n.mode === "sent") {
+          stamp(n.name, n.thanks);
+          press.x = 3;
+          press.v = 0;
+          press.to = 3;
+          setTimeout(() => { press.to = 1; lively = time + 3; if (o.reduce) { press.snap(); still(); } }, o.reduce ? 0 : 950);
           hop.v = 12;
           turn.x -= Math.PI * 2; // pełny obrót w powietrzu
           for (const b of o.reduce ? [] : bits) {

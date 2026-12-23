@@ -12,6 +12,7 @@ import { Next, Pull, useAct } from "./bits";
  * Nad tekstem jest czerwony stół widziany z góry i to on opowiada:
  * 1 lokal na talerzu, 2 na miejscu / na wynos / z dostawą, 3 stół się zapełnia, 4 kawałki idą do gości, 5 pies, karta, flagi.
  * Rzeczy zostają na stole między ujęciami i się przesuwają, zamiast znikać i wracać.
+ * Słowa zapalają się w tempie czytania, równo z kreską postępu, a stół lekko przechyla się za palcem, myszą albo telefonem.
  * Przytrzymanie zatrzymuje, dotknięcie i przesunięcie palcem zmienia ujęcie, podkreślone słowa to przyciski.
  */
 
@@ -93,6 +94,8 @@ export default function Story() {
   const scene = seen ? (paras[cur]?.n ?? 0) : -1;
   const long = paras[cur]?.bits.reduce((s, b) => s + b.text.length, 0) ?? 0;
   const run = near && !hold && !stop && !reduce;
+  /** Czas ujęcia: spokojne tempo czytania. */
+  const time = Math.max(6500, 2600 + long * 52);
 
   useEffect(() => {
     const el = table.current;
@@ -107,6 +110,30 @@ export default function Story() {
     io.observe(el);
     return () => io.disconnect();
   }, [paras.length]);
+
+  // głębia: rzeczy bliżej patrzącego przesuwają się mocniej (mysz, a na Androidzie też przechylenie telefonu)
+  useEffect(() => {
+    const el = table.current;
+    const sec = root.current;
+    if (!el || !sec || !near || reduce) return;
+    const set = (x: number, y: number) => {
+      el.style.setProperty("--mx", Math.max(-1, Math.min(1, x)).toFixed(3));
+      el.style.setProperty("--my", Math.max(-1, Math.min(1, y)).toFixed(3));
+    };
+    const mouse = (e: PointerEvent) => e.pointerType === "mouse" && set((e.clientX / window.innerWidth - 0.5) * 2, (e.clientY / window.innerHeight - 0.5) * 2);
+    let zero: number | null = null;
+    const tilt = (e: DeviceOrientationEvent) => {
+      if (e.gamma === null || e.beta === null) return;
+      zero ??= e.beta;
+      set(e.gamma / 22, (e.beta - zero) / 22);
+    };
+    sec.addEventListener("pointermove", mouse, { passive: true });
+    window.addEventListener("deviceorientation", tilt, { passive: true });
+    return () => {
+      sec.removeEventListener("pointermove", mouse);
+      window.removeEventListener("deviceorientation", tilt);
+    };
+  }, [near, reduce]);
 
   useGSAP(
     () => {
@@ -172,9 +199,10 @@ export default function Story() {
       width: `${w}%`,
       zIndex: p.z,
       opacity: pose ? 1 : 0,
+      translate: `calc(var(--mx, 0) * ${(p.z ?? 1) * -2.2}px) calc(var(--my, 0) * ${(p.z ?? 1) * -1.7}px)`,
       transform: `translate(-50%,-50%) translate(${pose ? 0 : fx}%, ${pose ? 0 : fy}%) rotate(${pose ? r : r + (fx || 40) * 0.6}deg) scale(${pose ? 1 : 1.12})`,
       transition: pose
-        ? `transform .85s ${wait}ms cubic-bezier(.2,1.25,.35,1), left .85s var(--ease-out-expo), top .85s var(--ease-out-expo), width .85s var(--ease-out-expo), opacity .22s ${wait}ms`
+        ? `transform .85s ${wait}ms cubic-bezier(.2,1.25,.35,1), left .85s var(--ease-out-expo), top .85s var(--ease-out-expo), width .85s var(--ease-out-expo), opacity .22s ${wait}ms, translate .5s var(--ease-out-expo)`
         : "transform .4s cubic-bezier(.5,0,.8,.4), opacity .28s .06s",
     };
   };
@@ -185,16 +213,17 @@ export default function Story() {
     <section ref={root} id="benvenuti" data-stop className="relative scroll-mt-14 overflow-clip text-white md:scroll-mt-20">
       <div aria-hidden="true" className="sugo absolute -right-[46vw] top-[1rem] aspect-square w-[125vw] md:-right-[9vw] md:top-1/2 md:-mt-[27vw] md:w-[54vw]" />
       <div className="wrap relative pb-[clamp(2rem,5vw,4rem)] pt-[clamp(1rem,4vw,4rem)] md:grid md:grid-cols-[minmax(0,6fr)_minmax(0,6fr)] md:items-center md:gap-x-[5vw]">
-        <Pull size="clamp(2.5rem, 7vw + 1rem, 6rem)" text={tx("story.title")} className="max-w-[10ch] md:col-start-1 md:self-end" to={92} />
+        <Pull size="clamp(2.9rem, 12.4vw, 6.4rem)" text={tx("story.title")} className="max-w-[11ch] md:col-start-1 md:self-end" to={90} />
 
         {/* stół */}
-        <div className="mt-4 [perspective:900px] md:col-start-2 md:row-span-2 md:row-start-1 md:mt-0">
+        <div className="mt-3 [perspective:900px] max-md:-mx-3 md:col-start-2 md:row-span-2 md:row-start-1 md:mt-0">
           <div className="tilt [transform-origin:50%_100%]">
-            <div ref={table} aria-hidden="true" data-tap="1" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative touch-pan-y aspect-[6/5] w-full cursor-pointer select-none max-md:max-h-[42svh] max-md:mx-auto max-md:max-w-[50.4svh]">
+            <div ref={table} aria-hidden="true" data-tap="1" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative touch-pan-y aspect-[6/5] w-full cursor-pointer select-none max-md:mx-auto max-md:max-w-[54svh]">
               {PROPS.map((p) => (
                 <span key={p.id} className="pointer-events-none absolute block aspect-square will-change-transform" style={place(p)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.src} alt="" width={420} height={420} draggable={false} className={`h-full w-full ${p.id === "dog" ? "wag" : "table-shadow"} ${p.id === "pizza" ? "cut" : ""}`} data-cut={p.id === "pizza" && scene === 3} />
+                  {(p.id === "pizza" || p.id === "s1") && scene > 0 && p.at[scene] && [20, 44, 62].map((x, k) => <span key={x} className="steam" style={{ left: `${x}%`, animationDelay: `${0.9 + k * 1.15}s` }} />)}
                 </span>
               ))}
               {/* 1: zdjęcie lokalu od klienta podane na talerzu, z pinezką przy drzwiach */}
@@ -240,7 +269,7 @@ export default function Story() {
                       className="absolute inset-0 origin-left bg-white"
                       style={
                         n === cur && !reduce && !(stop && cur === last)
-                          ? { animation: `fill ${Math.max(6500, 2600 + long * 52)}ms linear both`, animationPlayState: run ? "running" : "paused" }
+                          ? { animation: `fill ${time}ms linear both`, animationPlayState: run ? "running" : "paused" }
                           : { transform: `scaleX(${n <= cur ? 1 : 0})` }
                       }
                       onAnimationEnd={() => (cur === last ? setStop(true) : setI(cur + 1))}
@@ -270,37 +299,50 @@ export default function Story() {
             onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHold(false); drag.current = null; shift(null); } }}
             className="mt-2 grid touch-pan-y md:mt-5"
           >
-            {paras.map((p, n) => (
-              <p
-                key={p.n}
-                inert={n !== cur}
-                className="font-display text-[clamp(1.2rem,5.2vw,1.9rem)] font-[620] leading-[1.22] [--key-hover:var(--color-red)] [--key:var(--color-pink)] [font-stretch:84%] [grid-area:1/1] [overflow-wrap:anywhere] md:text-[clamp(1.4rem,2.15vw,2.1rem)]"
-                style={{ opacity: n === cur ? 1 : 0, transform: `translateX(${n === cur ? 0 : n < cur ? -26 : 26}px)`, transition: n === cur ? "opacity .35s .16s, transform .6s .1s var(--ease-out-expo)" : "opacity .16s, transform .3s" }}
-              >
-                {p.bits.map((b, k) =>
-                  b.act ? (
-                    // <a>, nie <button>: przycisk nie łamie się między wierszami
-                    <a
-                      key={k}
-                      role="button"
-                      tabIndex={0}
-                      className="key cursor-pointer"
-                      onFocus={(e) => e.currentTarget.matches(":focus-visible") && setStop(true)}
-                      onClick={(e) => act(b.act!, e.currentTarget)}
-                      onKeyDown={(e) => {
-                        if (e.key !== "Enter" && e.key !== " ") return;
-                        e.preventDefault();
-                        act(b.act!, e.currentTarget);
-                      }}
-                    >
-                      {b.text}
-                    </a>
-                  ) : (
-                    <Fragment key={k}>{b.text}</Fragment>
-                  )
-                )}
-              </p>
-            ))}
+            {paras.map((p, n) => {
+              const here = n === cur;
+              const all = p.bits.reduce((a, b) => a + b.text.length, 0) || 1;
+              let gone = 0;
+              /** Każde słowo zapala się wtedy, gdy mija je kreska postępu. */
+              const say = (text: string) =>
+                text.split(/(\s+)/).map((w, k) => {
+                  const from = gone / all;
+                  gone += w.length;
+                  if (!w.trim()) return <Fragment key={k}>{w}</Fragment>;
+                  return <span key={k} className={here && !reduce && !(stop && cur === last) ? "say" : ""} style={{ animationDelay: `${Math.round(time * (0.015 + from * 0.8))}ms`, animationPlayState: run ? "running" : "paused" }}>{w}</span>;
+                });
+              return (
+                <p
+                  key={`${p.n}${here ? "on" : ""}`}
+                  inert={!here}
+                  className="font-display text-[clamp(1.25rem,5.4vw,1.9rem)] font-[620] leading-[1.24] [--key-hover:var(--color-red)] [--key:var(--color-pink)] [font-stretch:84%] [grid-area:1/1] [overflow-wrap:anywhere] md:text-[clamp(1.4rem,2.15vw,2.1rem)]"
+                  style={{ opacity: here ? 1 : 0, animation: here && !reduce ? "swap .55s var(--ease-out-expo)" : "none" }}
+                >
+                  {p.bits.map((b, k) =>
+                    b.act ? (
+                      // <a>, nie <button>: przycisk nie łamie się między wierszami
+                      <a
+                        key={k}
+                        role="button"
+                        tabIndex={0}
+                        className="key cursor-pointer"
+                        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setStop(true)}
+                        onClick={(e) => act(b.act!, e.currentTarget)}
+                        onKeyDown={(e) => {
+                          if (e.key !== "Enter" && e.key !== " ") return;
+                          e.preventDefault();
+                          act(b.act!, e.currentTarget);
+                        }}
+                      >
+                        {say(b.text)}
+                      </a>
+                    ) : (
+                      <Fragment key={k}>{say(b.text)}</Fragment>
+                    )
+                  )}
+                </p>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ import type { MenuCategory, MenuItem } from "@/lib/menuData";
 import { itemName, itemNameAll } from "@/lib/menuItems";
 import { noteText } from "@/lib/menuNotes";
 import { useSite } from "@/lib/MenuProvider";
+import { pin } from "@/lib/smoothScroll";
 import { useReservation } from "@/lib/ReservationProvider";
 import { Next, Pull } from "./bits";
 import GoodToKnow from "./GoodToKnow";
@@ -48,6 +49,8 @@ export default function MenuSection() {
   const [open, setOpen] = useState<string[]>(["pizze-speciali"]);
   /** Kategoria, na którą właśnie patrzysz. Jej nazwa stoi na rozwijanej liście. */
   const [at, setAt] = useState("");
+  /** Jedno otwarte danie w całym menu: następne zamyka poprzednie. */
+  const [dish, setDish] = useState("");
   const [panel, setPanel] = useState<null | "list" | "filter" | "find">(null);
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [q, setQ] = useState("");
@@ -60,8 +63,9 @@ export default function MenuSection() {
   useEffect(() => {
     const el = sill.current;
     if (!el) return;
-    // 72px wcześniej, zanim pasek dojedzie pod przycisk w rogu
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 72), { rootMargin: "-72px 0px 0px" });
+    // „okno" obserwatora to wszystko powyżej 9% ekranu: działa też po skoku ze środka strony,
+    // i chwilę wcześniej, zanim pasek dojedzie pod przycisk w rogu
+    const io = new IntersectionObserver(([e]) => setStuck(e.isIntersecting), { rootMargin: "99999px 0px -91% 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -343,7 +347,7 @@ export default function MenuSection() {
               {hits.length === 0 && <p className="py-10 text-[1.125rem]">{tx("menu.none")}</p>}
               <ul className="grid items-start gap-x-16 lg:grid-cols-2">
                 {hits.map(({ c, it }) => (
-                  <Dish key={c.id + it.name} cat={c} it={it} hint={catTitle(c.id, locale, c.title)} />
+                  <Dish key={c.id + it.name} cat={c} it={it} dish={dish} setDish={setDish} hint={catTitle(c.id, locale, c.title)} />
                 ))}
               </ul>
             </div>
@@ -356,7 +360,7 @@ export default function MenuSection() {
                   <button type="button" className="btn bitten mt-5" onClick={() => setF(NO_FILTERS)}>{tx("menu.f.clear")}</button>
                 </div>
               )}
-              {cats.map((c, n) => <Category key={c.id} cat={c} demo={n === 0} open={on > 0 || open.includes(c.id)} toggle={() => (on > 0 ? undefined : setOpen((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id])))} />)}
+              {cats.map((c, n) => <Category key={c.id} cat={c} dish={dish} setDish={setDish} demo={n === 0} open={on > 0 || open.includes(c.id)} toggle={() => (on > 0 ? undefined : setOpen((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id])))} />)}
             </div>
           )}
           {show("photos") && <p className="mt-8 max-w-[62ch] text-[0.95rem] opacity-70">{tx("menu.photoNote")}</p>}
@@ -367,7 +371,9 @@ export default function MenuSection() {
   );
 }
 
-function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolean; toggle: () => void; demo?: boolean }) {
+type Open = { dish: string; setDish: React.Dispatch<React.SetStateAction<string>> };
+
+function Category({ cat, open, toggle, demo, dish, setDish }: Open & { cat: MenuCategory; open: boolean; toggle: () => void; demo?: boolean }) {
   const { locale, show } = useSite();
   const foot = catFootnote(cat.id, locale, cat.footnote);
   const half = Math.ceil(cat.items.length / 2);
@@ -398,7 +404,7 @@ function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolea
             <div className="grid gap-x-16 pb-6 lg:grid-cols-2">
               {[cat.items.slice(0, half), cat.items.slice(half)].map((part, k) => (
                 <ul key={k} className={k ? "max-lg:border-t max-lg:border-ink/10 empty:hidden" : ""}>
-                  {part.map((it, n) => <Dish key={it.name} cat={cat} it={it} n={n} demo={demo && !k && n === 0} />)}
+                  {part.map((it, n) => <Dish key={it.name} cat={cat} it={it} dish={dish} setDish={setDish} n={n} demo={demo && !k && n === 0} />)}
                 </ul>
               ))}
             </div>
@@ -413,22 +419,23 @@ function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolea
 /** Pierwsze danie raz samo się otwiera: od razu widać, że dania można dotknąć i co znaczą cyferki. */
 let shown = false;
 
-function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem; hint?: string; n?: number; demo?: boolean }) {
+function Dish({ cat, it, hint, n = 0, demo, dish, setDish }: Open & { cat: MenuCategory; it: MenuItem; hint?: string; n?: number; demo?: boolean }) {
   const { tx, locale, orderingEnabled, show } = useSite();
   const { add, inc, dec, qtyOf } = useReservation();
-  const [more, setMore] = useState(false);
+  const id = `${cat.id}/${it.name}`;
+  const more = dish === id;
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const el = row.current;
     if (!demo || shown || !el) return;
-    let id: ReturnType<typeof setTimeout>;
+    let wait: ReturnType<typeof setTimeout>;
     const io = new IntersectionObserver(([e]) => {
-      clearTimeout(id);
-      if (e.isIntersecting) id = setTimeout(() => { shown = true; io.disconnect(); setMore(true); }, 900);
+      clearTimeout(wait);
+      if (e.isIntersecting) wait = setTimeout(() => { shown = true; io.disconnect(); setDish((d) => d || id); }, 900);
     }, { rootMargin: "-20% 0px -25% 0px" });
     io.observe(el);
-    return () => { clearTimeout(id); io.disconnect(); };
-  }, [demo]);
+    return () => { clearTimeout(wait); io.disconnect(); };
+  }, [demo, id, setDish]);
   const key = it.slug ?? it.name;
   const qty = qtyOf(key);
   const all = effectiveAllergens(it.allergens, { name: it.name, ing: it.ing, categoryId: cat.id, categoryTitle: cat.title });
@@ -440,12 +447,23 @@ function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem;
   const found = dishPhoto(it, cat.id);
   const photo = found && (found.own || show("photos")) ? found : null;
   const hot = !/^(dessert|dolc|gelat)/.test(cat.id) && groupOf(cat.id) !== "drink" && !/insalata|caprese|taglierino|pomodorini/i.test(it.name);
+  const toggle = () => {
+    const el = row.current;
+    shown = true;
+    setDish(more ? "" : id);
+    if (more || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // poprzednie danie zwija się nad palcem: dotknięte zostaje w miejscu, a gdy talerz się nie mieści, podjeżdża wyżej
+    const at = el.getBoundingClientRect().top;
+    const big = window.innerWidth < 640 ? 500 : 420;
+    const goal = at + big > window.innerHeight ? Math.max(84, window.innerHeight - big) : at;
+    pin(el, () => Math.min(at, goal));
+  };
   // brakujące zdjęcie = pusty talerz, ale tylko tam, gdzie inne dania je mają
   const plate = !photo && show("photos") && !/^(aggiunt|sostituz)/.test(cat.id);
 
   return (
     <li ref={row} className="rise border-t border-ink/10 first:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
-      <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className={`group grid w-full items-center gap-x-4 py-3 text-left ${photo || plate ? "grid-cols-[4.9rem_1fr_auto]" : "grid-cols-[1fr_auto]"}`}>
+      <button type="button" aria-expanded={more} onClick={toggle} className={`group grid w-full items-center gap-x-4 py-3 text-left ${photo || plate ? "grid-cols-[4.9rem_1fr_auto]" : "grid-cols-[1fr_auto]"}`}>
         {(photo || plate) && (
           <span className="relative block h-[4.9rem] w-[4.9rem]" style={{ transition: "transform .5s var(--ease-out-expo), opacity .25s", transform: more && photo ? "translateY(26px) scale(1.25)" : "none", opacity: more && photo ? 0 : 1 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

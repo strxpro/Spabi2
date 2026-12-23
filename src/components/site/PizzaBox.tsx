@@ -18,6 +18,12 @@ export default function PizzaBox({ state, className = "" }: { state: BoxState; c
   const [ready, setReady] = useState<"wait" | "on" | "off">("wait");
   const logo = img("logo");
 
+  // sam program 3D (bez uruchamiania) ściąga się wcześniej, w wolnej chwili: przy kontakcie nie ma na co czekać
+  useEffect(() => {
+    const id = setTimeout(() => void import("./box3d").catch(() => {}), 6000);
+    return () => clearTimeout(id);
+  }, []);
+
   useEffect(() => {
     const el = canvas.current;
     const hand = grab.current;
@@ -46,7 +52,7 @@ export default function PizzaBox({ state, className = "" }: { state: BoxState; c
           })
           .catch(() => !dead && setReady("off"));
       },
-      { rootMargin: "700px" }
+      { rootMargin: "1600px" }
     );
     io.observe(el);
     return () => {

@@ -19,6 +19,9 @@ export type Info = {
   wifiName: string;
   wifiPassword: string;
   cover: string;
+  /** nazwa firmy i P.IVA do stopki i polityki prywatności */
+  company: string;
+  vat: string;
 };
 
 export type ButtonAction = "menu" | "contact" | "where" | "call" | "hours" | "hunger" | "order" | "link";
@@ -56,6 +59,8 @@ export const DEFAULT_INFO: Info = {
   // hasło wpisuje się w panelu; w repozytorium go nie ma, bo jest publiczne
   wifiPassword: process.env.NEXT_PUBLIC_WIFI_PASSWORD ?? "",
   cover: "2,00",
+  company: "Spabi Next",
+  vat: "",
 };
 
 const DAY: Range[] = [["12:00", "14:30"], ["19:00", "22:45"]];

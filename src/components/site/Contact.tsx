@@ -37,7 +37,7 @@ export default function Contact() {
   const digits = phone.replace(/\D/g, "").length;
   const mode3d: BoxMode = busy ? "sending" : sent ? "sent" : err ? "error" : "open";
   const box = useMemo<BoxState>(
-    () => ({ mode: mode3d, name: name.trim(), phone: digits >= 5, email: /\S@\S+\.\S/.test(email), body: body.trim(), hint: tx("contact.body") }),
+    () => ({ mode: mode3d, name: name.trim(), phone: digits >= 5, email: /\S@\S+\.\S/.test(email), body: body.trim(), hint: tx("contact.body"), thanks: tx("contact.seal") }),
     [name, digits, email, body, mode3d, tx]
   );
 

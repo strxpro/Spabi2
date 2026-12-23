@@ -380,7 +380,7 @@ export const MENU_INFO: Record<Locale, MenuInfo> = {
     ],
     coperto: "Gedeck und Service € 2,00 pro Person",
     buonAppetito: "…Guten Appetit!!!",
-    allergensTitle: "Allergentabelle",
+    allergensTitle: "Allergen\u00ADtabelle",
     allergensIntro:
       "Gemäß EU-VO 1169/2011 — die Zahlen in Klammern neben jedem Gericht geben die enthaltenen Allergene an. Ein Sternchen (*) kennzeichnet am Ursprung gefrorene oder tiefgefrorene Produkte.",
     notesLabel: "Hinweise",

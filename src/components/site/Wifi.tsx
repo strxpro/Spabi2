@@ -63,25 +63,25 @@ export default function Wifi() {
   };
 
   return (
-    <div id="wifi" className="mb-8 scroll-mt-20 overflow-hidden rounded-[1.6rem] bg-ink text-white">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-4 p-5 md:p-7">
+    <div id="wifi" className="label scroll-mt-20 bg-ink text-white md:flex md:min-h-full md:flex-col md:justify-center">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4 p-6 md:grid md:grid-cols-[auto_1fr] md:gap-x-6 md:gap-y-5 md:p-9 lg:gap-x-10 lg:p-12">
         <Waves live={open} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold opacity-75">{m.wifiLabel}</p>
-          <p className="big mt-0.5 break-all text-[clamp(1.45rem,6.4vw,2.3rem)]">{info.wifiName}</p>
+          <p className="big mt-0.5 break-all text-[clamp(1.45rem,6.4vw,2.2rem)] lg:text-[2.9rem]">{info.wifiName}</p>
         </div>
         {pass ? (
-          <button type="button" aria-expanded={open} onClick={() => void connect()} className="btn bitten w-full sm:w-auto">
+          <button type="button" aria-expanded={open} onClick={() => void connect()} className="btn bitten w-full sm:w-auto md:col-start-2 md:justify-self-start">
             {open ? tx("nav.close") : m.wifiConnect} {!open && <Next className="nudge" />}
           </button>
         ) : (
-          <p className="w-full text-[1.05rem] font-semibold">{tx("wifi.ask")}</p>
+          <p className="w-full text-[1.05rem] font-semibold md:col-start-2">{tx("wifi.ask")}</p>
         )}
       </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden" role="status">
-            <div className="grid items-center gap-x-8 gap-y-5 px-5 pb-7 sm:grid-cols-[auto_1fr] md:px-7">
+            <div className="grid items-center gap-x-8 gap-y-5 px-6 pb-8 sm:grid-cols-[auto_1fr] md:px-9">
               <Code name={info.wifiName} pass={pass} label={m.wifiScanHint} />
           <div>
             <p className="text-[1.125rem] font-semibold leading-snug">{on === "desk" ? m.wifiScanHint : tx(`wifi.${on}`, { n: info.wifiName })}</p>
@@ -105,7 +105,7 @@ export default function Wifi() {
 /** Znak Wi-Fi: fale idą spokojnie, a po dotknięciu „łapią zasięg" jedna po drugiej. */
 function Waves({ live }: { live: boolean }) {
   return (
-    <svg viewBox="0 0 48 40" className="h-12 w-14 flex-none md:h-16 md:w-20" fill="none" stroke="var(--color-pink)" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
+    <svg viewBox="0 0 48 40" className="h-12 w-14 flex-none md:row-span-2 md:h-16 md:w-20 lg:h-32 lg:w-40" fill="none" stroke="var(--color-pink)" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
       <circle cx="24" cy="34" r="3.6" fill="var(--color-red)" stroke="none" />
       {["M16.5 25.5a11 11 0 0 1 15 0", "M10 18a20.5 20.5 0 0 1 28 0", "M3.5 10.5a30 30 0 0 1 41 0"].map((d, i) => (
         <path key={i} d={d} className="wave" style={{ animationDelay: `${i * 0.16}s`, animationDuration: live ? ".9s" : "2.8s", animationIterationCount: live ? 2 : "infinite" }} />

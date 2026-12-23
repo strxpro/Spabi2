@@ -205,6 +205,59 @@ summary,
     animation: steam 3.6s ease-in-out infinite;
   }
 
+  /*
+    ETYKIETA: wcięte rogi i cienka ramka w środku, jak na pudełkach i kartach we włoskich lokalach.
+    Kształt robi maska, ramkę osiem małych gradientów, więc działa na każdym tle i w każdym rozmiarze.
+  */
+  .label {
+    --notch: 15px;
+    --line: color-mix(in srgb, currentColor 38%, transparent);
+    position: relative;
+    display: block;
+    width: 100%;
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000) 0 100% / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) 100% 100% / 51% 51% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000) 0 0 / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) 100% 0 / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000) 0 100% / 51% 51% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) 100% 100% / 51% 51% no-repeat;
+  }
+  .label::after {
+    content: "";
+    position: absolute;
+    inset: 0.5rem;
+    pointer-events: none;
+    --k: 17px;
+    --arc: #0000 calc(var(--k) - 2px), var(--line) calc(var(--k) - 1.5px) calc(var(--k) - 0.5px), #0000 var(--k);
+    background:
+      radial-gradient(circle at 0 0, var(--arc)) 0 0 / var(--k) var(--k),
+      radial-gradient(circle at 100% 0, var(--arc)) 100% 0 / var(--k) var(--k),
+      radial-gradient(circle at 0 100%, var(--arc)) 0 100% / var(--k) var(--k),
+      radial-gradient(circle at 100% 100%, var(--arc)) 100% 100% / var(--k) var(--k),
+      linear-gradient(var(--line) 0 0) 50% 0 / calc(100% - 2 * var(--k)) 1.5px,
+      linear-gradient(var(--line) 0 0) 50% 100% / calc(100% - 2 * var(--k)) 1.5px,
+      linear-gradient(var(--line) 0 0) 0 50% / 1.5px calc(100% - 2 * var(--k)),
+      linear-gradient(var(--line) 0 0) 100% 50% / 1.5px calc(100% - 2 * var(--k));
+    background-repeat: no-repeat;
+  }
+  .label-pic {
+    transition: rotate 0.6s var(--ease-out-expo), translate 0.6s var(--ease-out-expo);
+  }
+  :is(.group:hover, .group:active) > * > .label-pic {
+    rotate: -9deg;
+    translate: -6% -7%;
+  }
+  .morph-body > * {
+    animation: rise 0.6s 0.2s var(--ease-out-expo) backwards;
+  }
+  .morph-body > :nth-child(2) { animation-delay: 0.26s; }
+  .morph-body > :nth-child(3) { animation-delay: 0.32s; }
+  .morph-body > :nth-child(n + 4) { animation-delay: 0.38s; }
+
   /* » z logo: znak „dalej" na całej stronie */
   .next {
     display: inline-block;
@@ -422,6 +475,10 @@ summary,
   .price-range:active::-webkit-slider-thumb {
     transform: scale(1.18);
   }
+  /* opis: słowa zapalają się w tempie czytania (site/Story.tsx) */
+  .say {
+    animation: say 0.55s ease-out both;
+  }
   /* stół z opisu (site/Story.tsx) */
   .table-shadow {
     filter: drop-shadow(0 7px 9px rgb(70 0 6 / 0.42));
@@ -517,6 +574,12 @@ summary,
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
+}
+@keyframes say {
+  from { opacity: 0.6; }
+}
+@keyframes swap {
+  from { opacity: 0; transform: translateX(26px); }
 }
 @keyframes fill {
   from { transform: scaleX(0); }
