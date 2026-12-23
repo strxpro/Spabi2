@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { gsap, useGSAP } from "@/lib/gsap";
+import { useSite } from "@/lib/MenuProvider";
+import { StatusLine } from "./bits";
+import { useStage } from "./Stage";
+
+/**
+ * HERO = zdjęcie i logo klienta, rozcięte na warstwy.
+ * Po ekranie ładowania weranda jest ciemna, a potem zapalają się kolejne okna, od drzwi w lewo.
+ * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi i zapala światła.
+ */
+
+/** Pola okien w % szerokości zdjęcia (słupki werandy). Kolejność = kolejność zapalania. */
+const PANES: [number, number][] = [
+  [56.5, 66], [66, 80.4], [37.8, 56.5], [20.9, 37.8], [10, 20.9], [0, 10], [80.4, 100],
+];
+
+export default function Hero() {
+  const { tx, img } = useSite();
+  const { ready } = useStage();
+  const root = useRef<HTMLElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const [lights, setLights] = useState(false);
+  const touched = useRef(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    const id = setTimeout(() => setLights(true), 420);
+    return () => clearTimeout(id);
+  }, [ready]);
+
+  // na telefonie widać kawałek lokalu: kadr sam przejeżdża wzdłuż werandy, palcem też można
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const max = () => el.scrollWidth - el.clientWidth;
+    el.scrollLeft = max() * 0.78;
+    const stop = () => { touched.current = true; };
+    el.addEventListener("pointerdown", stop, { passive: true });
+    el.addEventListener("touchstart", stop, { passive: true });
+    let raf = 0;
+    if (ready && max() > 40 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const a = max() * 0.78;
+      const b = max() * 0.42;
+      const t0 = performance.now() + 1500;
+      const f = (n: number) => {
+        if (touched.current) return;
+        const t = Math.min(1, Math.max(0, (n - t0) / 6500));
+        el.scrollLeft = a + (b - a) * (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+        if (t < 1) raf = requestAnimationFrame(f);
+      };
+      raf = requestAnimationFrame(f);
+    }
+    const show = () => {
+      touched.current = true;
+      setTimeout(() => el.scrollTo({ left: max() * 0.2, behavior: "smooth" }), 700);
+    };
+    window.addEventListener("spabi-veranda", show);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("pointerdown", stop);
+      el.removeEventListener("touchstart", stop);
+      window.removeEventListener("spabi-veranda", show);
+    };
+  }, [ready]);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const st = { trigger: root.current, start: "top top", end: "bottom top", scrub: true };
+        gsap.to(".hero-logo", { yPercent: 92, scale: 0.94, ease: "none", scrollTrigger: st });
+        gsap.to(".hero-house", { yPercent: 9, ease: "none", scrollTrigger: st });
+      });
+    },
+    { scope: root }
+  );
+
+  const flicker = (i: number) => (lights ? `lamp .62s ${0.12 + i * 0.13}s both` : "none");
+
+  return (
+    <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden bg-night text-white">
+      <style>{`
+        @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
+        @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
+      `}</style>
+      <h1 className="sr-only">{tx("hero.h1")}</h1>
+
+      <div className="absolute left-0 top-0 z-20 flex h-16 items-center pl-[clamp(1.25rem,5vw,4rem)] text-[0.95rem] font-semibold md:h-20 md:text-base">
+        <StatusLine />
+      </div>
+
+      {/* logo: za dachem */}
+      <div className="hero-logo absolute inset-x-0 top-[15svh] z-0 mx-auto w-[min(96vw,41rem)] md:top-[9svh]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={img("logoNight")}
+          alt="Spabi Next"
+          width={882}
+          height={308}
+          fetchPriority="high"
+          className="w-full"
+          style={{ opacity: lights ? 1 : 0.1, animation: lights ? "neon .9s .75s both" : "none" }}
+        />
+      </div>
+
+      {/* lokal: szyna, którą można przesuwać palcem */}
+      <div
+        ref={rail}
+        data-lenis-prevent-touch=""
+        className="hero-house noscroll absolute inset-x-0 bottom-0 z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-contain"
+      >
+        <button
+          type="button"
+          aria-label={tx("hero.lights")}
+          aria-pressed={lights}
+          onClick={() => ready && setLights((v) => !v)}
+          className="relative block cursor-pointer focus-visible:outline-offset-[-6px]"
+          style={{ width: "max(100vw, min(132svh, 1500px), 900px)", aspectRatio: "1600 / 683" }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={img("facadeOff")} alt="" className="absolute inset-0 h-full w-full" draggable={false} fetchPriority="high" />
+          {PANES.map(([a, b], i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={i}
+              src={img("facade")}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 h-full w-full"
+              style={{
+                clipPath: `inset(0 ${100 - b - 0.05}% 0 ${a}%)`,
+                opacity: lights ? 1 : 0,
+                animation: flicker(i),
+                transition: `opacity .12s ${lights ? 0 : i * 0.05}s`,
+              }}
+            />
+          ))}
+        </button>
+      </div>
+      {/* ulica gaśnie w czerń, na niej leżą przyciski */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[26svh] bg-gradient-to-t from-night via-night/70 to-transparent" />
+    </section>
+  );
+}
