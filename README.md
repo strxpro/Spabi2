@@ -16,7 +16,8 @@ Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie p
 - **Opis klienta** jak relacja w telefonie: pięć ujęć, które same idą dalej, a nad tekstem nakrywa się stół. Przytrzymanie zatrzymuje, palec przesuwa, słowa z podkreśleniem to przyciski (`site/Story.tsx`)
 - **Menu**: pięć talerzy = pięć grup, rozwijana lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz (`site/MenuSection.tsx`, `lib/dietary.ts`)
 - **„Ile masz głodu?"** układa zamówienie z żywego menu (`site/Hunger.tsx`, `lib/hunger.ts`)
-- **Kontakt**: pudełko na pizzę w 3D jest kopertą. Każde pole dokłada kawałki, wiadomość pisze się na wieku, po wysłaniu pudełko się zamyka (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
+- **Kontakt**: sama wiadomość, bez rezerwacji stolika. Kopertą jest pudełko z całą pizzą w 3D: każde pole dorzuca składnik, wiadomość pisze się na wieku, dotknięty kawałek ciągnie za sobą ser, po wysłaniu wieko się zamyka (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
+- **Wi-Fi**: jeden przycisk. Kopiuje hasło, na Androidzie otwiera ustawienia Wi-Fi, na iPhonie wystarczy przytrzymać kod (`site/Wifi.tsx`). Strona nie może sama połączyć telefonu z siecią, przeglądarki na to nie pozwalają. Hasło wpisuje się w `/admin` → Sito; dopóki pole jest puste, strona mówi, że hasło podaje obsługa
 
 ## Zdjęcia dań
 

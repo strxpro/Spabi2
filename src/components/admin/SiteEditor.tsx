@@ -138,7 +138,7 @@ const SECTION_LABEL: Record<SectionId, [string, string]> = {
   hunger: ["Quanta fame hai?", "Propone cosa ordinare dal menù"],
   menu: ["Menù", "Tutte le categorie e i prezzi"],
   where: ["Dove siamo", "Foto dell'ingresso, mappa, orari"],
-  contact: ["Contatti", "Modulo messaggi e tavoli"],
+  contact: ["Contatti", "Modulo messaggi"],
 };
 
 function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags: Record<string, unknown>; setFlag: (k: string, v: boolean) => void }) {
@@ -156,7 +156,6 @@ function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags
       </div>
       <div className={box}>
         <Switch on={flags.ordering_enabled === true} label="Ordini online" hint="Carrello e modulo per ritirare. Spento: il tasto «da asporto» chiama il locale." set={(v) => setFlag("ordering_enabled", v)} />
-        <Switch on={flags.reservations_enabled !== false} label="Richieste di tavolo" hint="La scheda «Un tavolo» nel modulo contatti" set={(v) => setFlag("reservations_enabled", v)} />
         <Switch on={flags.reports_enabled !== false} label="Report serale su Telegram" hint="Riepilogo del giorno, ogni sera" set={(v) => setFlag("reports_enabled", v)} />
         <Switch on={flags.notifications_enabled !== false} label="Notifiche del bot" hint="Avvisi su Telegram" set={(v) => setFlag("notifications_enabled", v)} />
       </div>

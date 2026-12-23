@@ -42,14 +42,13 @@ export const mainKeyboard: Markup = {
 /** Krótkie etykiety przełączników (z ikoną). */
 const LABEL: Record<FlagKey, string> = {
   ordering_enabled: "🛵 Ordini online",
-  reservations_enabled: "🪑 Prenota un tavolo",
   gallery_enabled: "🖼 Galleria foto",
   reports_enabled: "📊 Report serale",
   notifications_enabled: "🔔 Notifiche",
   construction_gate: "🚧 Sito chiuso (password)",
 };
 /** Przełączniki domyślnie WŁĄCZONE, gdy brak wpisu w bazie. */
-const DEFAULT_ON = new Set<FlagKey>(["reservations_enabled", "reports_enabled", "notifications_enabled"]);
+const DEFAULT_ON = new Set<FlagKey>(["reports_enabled", "notifications_enabled"]);
 
 export async function readSwitches(db: SupabaseClient): Promise<Record<FlagKey, boolean>> {
   const { data } = await db.from("site_settings").select("key,value");

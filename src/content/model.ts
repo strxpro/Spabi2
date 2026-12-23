@@ -53,7 +53,8 @@ export const DEFAULT_INFO: Info = {
   facebook: "",
   instagram: "",
   wifiName: "SPABIFREELINE",
-  wifiPassword: "",
+  // hasło wpisuje się w panelu; w repozytorium go nie ma, bo jest publiczne
+  wifiPassword: process.env.NEXT_PUBLIC_WIFI_PASSWORD ?? "",
   cover: "2,00",
 };
 

@@ -47,6 +47,7 @@ html {
   -webkit-text-size-adjust: 100%;
   background: var(--color-night);
   scroll-padding-top: 0;
+  overflow-anchor: none; /* rozwijane rzeczy rosną w dół, spod palca; tak samo jak na iPhonie */
 }
 html:has([data-panel]) {
   background: var(--color-cream-soft);
@@ -149,6 +150,9 @@ summary,
   }
 
   .btn {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -165,6 +169,40 @@ summary,
   .btn:disabled {
     opacity: 0.45;
     cursor: default;
+  }
+
+  /* sos rozlewa się w przycisku od miejsca dotknięcia (site/Press.tsx) */
+  .splash {
+    position: absolute;
+    z-index: -1;
+    width: var(--s);
+    height: var(--s);
+    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    border-radius: 47% 53% 58% 42% / 52% 44% 56% 48%;
+    background: color-mix(in srgb, var(--btn-ink, #fff) 24%, transparent);
+    pointer-events: none;
+    animation: splash 0.9s var(--ease-out-expo) forwards;
+  }
+  .wave {
+    animation: wave 2.8s ease-in-out infinite;
+  }
+  .touch-hold {
+    -webkit-touch-callout: default;
+    -webkit-user-select: auto;
+    user-select: auto;
+  }
+  /* para nad gorącym daniem */
+  .steam {
+    position: absolute;
+    bottom: 48%;
+    width: 24%;
+    height: 46%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.85), transparent);
+    filter: blur(7px);
+    opacity: 0;
+    pointer-events: none;
+    animation: steam 3.6s ease-in-out infinite;
   }
 
   /* » z logo: znak „dalej" na całej stronie */
@@ -219,7 +257,7 @@ summary,
   }
   .field:focus {
     border-color: var(--color-red);
-    outline: none;
+    outline: none !important; /* fokus widać po czerwonej kresce */
   }
 
   /*
@@ -402,6 +440,8 @@ summary,
     animation: wag 4.6s 1.4s ease-in-out infinite;
   }
   .bob {
+    /* przy szybkim przewijaniu składniki lekko się rozciągają (site/Toss.tsx ustawia --sv) */
+    scale: calc(1 - var(--sv, 0) * 0.1) calc(1 + var(--sv, 0) * 0.24);
     animation: bob 7s ease-in-out infinite alternate;
   }
   .pan {
@@ -485,6 +525,20 @@ summary,
   0%, 52%, 100% { transform: none; }
   58%, 74% { transform: rotate(-7deg) translateY(-1.5%); }
   80%, 92% { transform: rotate(4deg); }
+}
+@keyframes splash {
+  from { transform: scale(0) rotate(-40deg); opacity: 1; }
+  55% { opacity: 1; }
+  to { transform: scale(1) rotate(30deg); opacity: 0; }
+}
+@keyframes wave {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.22; }
+}
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(30%) scale(0.7, 0.6); }
+  35% { opacity: 0.75; }
+  100% { opacity: 0; transform: translate(14%, -62%) scale(1.5, 1.25) rotate(16deg); }
 }
 @keyframes bob {
   from { transform: translate(-3px, -6px) rotate(-6deg); }

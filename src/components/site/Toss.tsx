@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, useGSAP } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 
 /**
  * SKŁADNIKI W LOCIE: leżą tylko w przejściach kolorów, gdzie nie ma tekstu.
@@ -28,8 +28,22 @@ export default function Toss({ tone }: { tone: string }) {
   const root = useRef<HTMLDivElement>(null);
   useGSAP(
     () => {
+      let rest: ReturnType<typeof setTimeout>;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // prędkość przewijania 0–1: składniki rozciągają się w locie i miękko wracają
+        const pull = { v: 0 };
+        const sv = gsap.quickTo(pull, "v", { duration: 0.45, ease: "power3", onUpdate: () => root.current?.style.setProperty("--sv", pull.v.toFixed(3)) });
+        ScrollTrigger.create({
+          trigger: root.current,
+          start: "top bottom",
+          end: "bottom top",
+          onUpdate: (t) => {
+            sv(Math.min(1, Math.abs(t.getVelocity()) / 3200));
+            clearTimeout(rest);
+            rest = setTimeout(() => sv(0), 90);
+          },
+        });
         gsap.utils.toArray<HTMLElement>(".bit", root.current).forEach((el) => {
           const d = Number(el.dataset.d);
           gsap.fromTo(

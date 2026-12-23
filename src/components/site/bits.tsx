@@ -132,9 +132,6 @@ export function useAct() {
         return stage.go("#menu", from);
       case "contact":
         return stage.go("#contatti", from, say("contact", "contact.title"));
-      case "table":
-        window.dispatchEvent(new CustomEvent("spabi-table"));
-        return stage.go("#contatti", from, say("contact", "contact.title"));
       case "where":
         return stage.go("#dove", from, say("where", "where.title"));
       case "hunger":

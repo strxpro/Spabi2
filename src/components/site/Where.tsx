@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { gsap, useGSAP } from "@/lib/gsap";
 import { useSite } from "@/lib/MenuProvider";
 import { PREVIEW } from "@/lib/supabaseConfig";
 import { HoursTable, Next, Pull, StatusLine } from "./bits";
@@ -9,6 +10,16 @@ import { HoursTable, Next, Pull, StatusLine } from "./bits";
 export default function Where() {
   const { tx, info, img, mapsUrl, tel, show } = useSite();
   const [map, setMap] = useState(false);
+  const pic = useRef<HTMLDivElement>(null);
+  // zdjęcie wejścia rośnie razem z przewijaniem: z okienka do pełnego kadru
+  useGSAP(() => {
+    if (!pic.current) return;
+    gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+      const st = { trigger: pic.current, start: "top 96%", end: "center 56%", scrub: 0.6 };
+      gsap.fromTo(pic.current, { clipPath: "inset(16% 20% 16% 20% round 4rem)" }, { clipPath: "inset(0% 0% 0% 0% round 1.6rem)", ease: "none", scrollTrigger: st });
+      gsap.fromTo(".where-pic", { scale: 1.32 }, { scale: 1, ease: "none", scrollTrigger: st });
+    });
+  }, { scope: pic });
   if (!show("where")) return null;
   const facts = [tx("where.f1"), tx("where.f2"), tx("where.f3"), tx("where.f4")].filter((f) => f.trim());
 
@@ -19,9 +30,9 @@ export default function Where() {
         <div className="mt-10 grid gap-x-[6vw] gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <figure>
             {/* mapa otwiera się kołem z miejsca pinezki, na wierzchu zdjęcia */}
-            <div className="relative overflow-hidden rounded-[1.6rem]">
+            <div ref={pic} className="relative overflow-hidden rounded-[1.6rem]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img("entrance")} alt={tx("where.hint")} loading="lazy" width={700} height={510} className="aspect-[7/5.1] w-full object-cover" />
+              <img src={img("entrance")} alt={tx("where.hint")} loading="lazy" width={700} height={510} className="where-pic aspect-[7/5.1] w-full object-cover" />
               {!PREVIEW && (
                 <>
                   <div className="absolute inset-0 bg-night" style={{ clipPath: `circle(${map ? "150%" : "0%"} at 88% 88%)`, transition: "clip-path .8s cubic-bezier(.7,0,.2,1)" }}>

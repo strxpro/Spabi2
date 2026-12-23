@@ -5,6 +5,7 @@ import { useSite } from "@/lib/MenuProvider";
 import type { Box, BoxState } from "./box3d";
 
 const BITS = ["/img/tavola/basil.webp", "/img/tavola/tomato-cut.webp", "/img/tavola/olive.webp", "/img/tavola/mushroom.webp"];
+const TOPS = { name: "/img/tavola/basil.webp", body: "/img/tavola/salami.webp", phone: "/img/tavola/olive.webp", email: "/img/tavola/chili.webp" };
 const PIZZA = "/img/dish/margherita.webp";
 
 /** Oprawa sceny 3D: ładuje się dopiero w pobliżu, a bez WebGL zostaje zwykłe zdjęcie pudełka. */
@@ -30,7 +31,7 @@ export default function PizzaBox({ state, className = "" }: { state: BoxState; c
           .then((m) => {
             const css = getComputedStyle(document.documentElement);
             return m.mountBox(el, {
-              hand, logo, pizza: PIZZA, bits: BITS,
+              hand, logo, pizza: PIZZA, bits: BITS, tops: TOPS,
               reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
               ink: css.getPropertyValue("--color-ink").trim() || "#21090B",
               red: css.getPropertyValue("--color-red").trim() || "#D5121E",

@@ -20,7 +20,7 @@ const PANES: [number, number][] = [
 ];
 
 export default function Hero() {
-  const { tx, img, tel, show, reservationsEnabled } = useSite();
+  const { tx, img, tel, show } = useSite();
   const act = useAct();
   const { ready } = useStage();
   const root = useRef<HTMLElement>(null);
@@ -162,15 +162,9 @@ export default function Hero() {
             {tx("hero.menu")} <Next className="nudge" />
           </button>
         )}
-        {reservationsEnabled && show("contact") ? (
-          <button type="button" onClick={(e) => act("table", e.currentTarget)} className="btn bitten min-h-[3.6rem] flex-1 text-[1.1rem]" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
-            {tx("hero.table")}
-          </button>
-        ) : (
-          <a href={tel} className="btn bitten min-h-[3.6rem] flex-1 text-[1.1rem]" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
-            {tx("hero.call")}
-          </a>
-        )}
+        <a href={tel} className="btn bitten min-h-[3.6rem] flex-1 text-[1.1rem]" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
+          {tx("hero.call")}
+        </a>
       </div>
     </section>
   );

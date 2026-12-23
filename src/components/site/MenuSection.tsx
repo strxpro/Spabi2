@@ -60,7 +60,8 @@ export default function MenuSection() {
   useEffect(() => {
     const el = sill.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 0));
+    // 72px wcześniej, zanim pasek dojedzie pod przycisk w rogu
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 72), { rootMargin: "-72px 0px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -438,6 +439,7 @@ function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem;
   const name = itemName(it.name, locale, cat.id);
   const found = dishPhoto(it, cat.id);
   const photo = found && (found.own || show("photos")) ? found : null;
+  const hot = !/^(dessert|dolc|gelat)/.test(cat.id) && groupOf(cat.id) !== "drink" && !/insalata|caprese|taglierino|pomodorini/i.test(it.name);
   // brakujące zdjęcie = pusty talerz, ale tylko tam, gdzie inne dania je mają
   const plate = !photo && show("photos") && !/^(aggiunt|sostituz)/.test(cat.id);
 
@@ -476,9 +478,10 @@ function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem;
               {more && photo && (
                 <figure className="w-full max-w-[17.5rem]">
                   {/* talerz ląduje na stole: z miniatury do pełnego rozmiaru, z obrotem */}
-                  <motion.div initial={{ scale: 0.28, x: -90, y: -70, rotate: -70 }} animate={{ scale: 1, x: 0, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 190, damping: 20 }}>
+                  <motion.div className="relative" initial={{ scale: 0.28, x: -90, y: -70, rotate: -70 }} animate={{ scale: 1, x: 0, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 190, damping: 20 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={photo.src} alt={name} width={480} height={480} className={`dish-shadow w-full ${photo.own ? "aspect-[4/3] rounded-[1.2rem] object-cover" : ""}`} />
+                    {hot && !photo.own && [22, 42, 60].map((x, i) => <span key={x} aria-hidden="true" className="steam" style={{ left: `${x}%`, animationDelay: `${0.5 + i * 1.1}s` }} />)}
                   </motion.div>
                   {!photo.own && <figcaption className="mt-1.5 text-center text-[0.82rem] opacity-60">{tx("menu.photo")}</figcaption>}
                 </figure>

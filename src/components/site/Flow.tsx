@@ -43,10 +43,10 @@ function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone
   // ostatnia ćwiartka przejścia robi się przezroczysta i wyłania się faktura nowej strefy
   const stops = steps.map((c, i) => `${c} ${Math.round((i / (steps.length - 1)) * 78)}%`);
   return (
-    // -1px: przy ułamkach pikseli między strefami nie prześwituje kreska
+    // -1px tu i w przejściu: przy ułamkach pikseli między strefami nie prześwituje kreska
     <div className={`zone zone-${tone} ${from ? "-mt-px" : ""}`}>
       {steps.length > 0 && (
-        <div aria-hidden="true" className="absolute inset-x-0 top-0" style={{ height: h }}>
+        <div aria-hidden="true" className="absolute inset-x-0 -top-px" style={{ height: h }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(${stops.join(",")}, transparent)` }} />
           <div className="dust absolute inset-0" />
           <Toss tone={tone} />

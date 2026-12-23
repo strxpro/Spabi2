@@ -55,17 +55,6 @@ export function openStatus(d: Date = new Date()): OpenStatus {
   return { kind: "closed" };
 }
 
-/** Godziny do wyboru stolika w danym dniu (co 30 min, plus ostatnia godzina). */
-export function tableTimes(weekday: number): { lunch: string[]; dinner: string[] } {
-  const out = { lunch: [] as string[], dinner: [] as string[] };
-  for (const [a, b] of OPENING[weekday] ?? []) {
-    const list = a < HM(16, 0) ? out.lunch : out.dinner;
-    for (let m = a; m < b; m += 30) list.push(hhmm(m));
-    if (list.at(-1) !== hhmm(b)) list.push(hhmm(b));
-  }
-  return out;
-}
-
 const WD: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 /** Rozbicie chwili na komponenty ściany zegara w strefie Rzymu. */

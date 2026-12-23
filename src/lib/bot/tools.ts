@@ -23,7 +23,6 @@ export type ToolCtx = {
 
 export const FLAGS = {
   ordering_enabled: "Ordina & Ritira (ordini online)",
-  reservations_enabled: "Prenota un tavolo (prenotazioni dal sito)",
   construction_gate: "Pagina 'sito in costruzione' con password (true = sito CHIUSO al pubblico)",
   gallery_enabled: "Galleria foto nella home",
   reports_enabled: "Report serale automatico su Telegram",
@@ -370,7 +369,7 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolCtx): Prom
       const f = await readFlags(db);
       const lines = (Object.keys(FLAGS) as FlagKey[]).map((k) => {
         const v = f.get(k);
-        const on = k === "reservations_enabled" || k === "reports_enabled" || k === "notifications_enabled" ? v !== false : v === true;
+        const on = k === "reports_enabled" || k === "notifications_enabled" ? v !== false : v === true;
         return `${k}: ${on ? "ON" : "OFF"} — ${FLAGS[k]}`;
       });
       const photos = f.get("gallery_photos");
@@ -595,7 +594,6 @@ export type PlannedCall = { name: string; args: string };
 
 const SETTING_IT: Record<string, [string, string]> = {
   ordering_enabled: ["🛵 Accendo gli ordini online", "🛵 Spengo gli ordini online"],
-  reservations_enabled: ["🪑 Apro le prenotazioni tavolo", "🪑 Chiudo le prenotazioni tavolo"],
   construction_gate: ["🔒 BLOCCO il sito (pagina con password)", "🔓 SBLOCCO il sito (aperto a tutti)"],
   gallery_enabled: ["🖼 Mostro la galleria foto", "🖼 Nascondo la galleria foto"],
   reports_enabled: ["📊 Accendo il report serale", "📊 Spengo il report serale"],

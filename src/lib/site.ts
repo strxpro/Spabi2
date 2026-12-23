@@ -14,7 +14,6 @@ export type SiteState = {
   menu: MenuCategory[];
   live: boolean;
   orderingEnabled: boolean;
-  reservationsEnabled: boolean;
   galleryEnabled: boolean;
   galleryPhotos: string[];
   /** true = strona zamknięta hasłem */
@@ -26,7 +25,6 @@ export const FALLBACK: SiteState = {
   menu: STATIC_MENU,
   live: false,
   orderingEnabled: false,
-  reservationsEnabled: true,
   galleryEnabled: false,
   galleryPhotos: [],
   gate: false,
@@ -59,7 +57,6 @@ export function toState(settings: DbSetting[] | null, cats: DbCat[] | null, item
   if (settings) {
     const f = new Map(settings.map((r) => [r.key, r.value]));
     next.orderingEnabled = f.get("ordering_enabled") === true;
-    next.reservationsEnabled = f.get("reservations_enabled") !== false;
     next.galleryEnabled = f.get("gallery_enabled") === true;
     next.gate = f.get("construction_gate") === true;
     const ph = f.get("gallery_photos");

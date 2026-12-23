@@ -21,7 +21,6 @@ const ALLOWED_FLAGS = new Set([
   "ordering_enabled",
   "construction_gate",
   "gallery_enabled",
-  "reservations_enabled",
   "reports_enabled",
   "notifications_enabled",
 ]);

@@ -51,14 +51,6 @@ const FLAGS: FlagDef[] = [
     onIsGood: true,
   },
   {
-    key: "reservations_enabled",
-    icon: "🪑",
-    name: "Rezerwacja stolika (formularz kontaktowy)",
-    onText: "WŁĄCZONA — zakładka „Zarezerwuj stolik” jest widoczna",
-    offText: "WYŁĄCZONA — zostaje tylko zwykła wiadomość",
-    onIsGood: true,
-  },
-  {
     key: "reports_enabled",
     icon: "📊",
     name: "Wieczorny raport na Telegramie",

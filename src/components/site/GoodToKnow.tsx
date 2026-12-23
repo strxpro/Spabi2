@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ALLERGEN_NAMES, allergenLabel, FROZEN } from "@/lib/allergens";
 import { MENU_INFO } from "@/lib/menuInfo";
 import { useSite } from "@/lib/MenuProvider";
 import { Next } from "./bits";
+import Wifi from "./Wifi";
 
 /** Informacje z drukowanej karty: Wi-Fi, alergeny, słowniczek i wskazówki, coperto. */
 export default function GoodToKnow() {
@@ -14,7 +15,6 @@ export default function GoodToKnow() {
   const [open, setOpen] = useState<string | null>(null);
 
   const rows: { id: string; title: string; body: React.ReactNode }[] = [
-    { id: "wifi", title: m.wifiLabel, body: <Wifi /> },
     {
       id: "allergeni",
       title: m.allergensTitle,
@@ -67,6 +67,7 @@ export default function GoodToKnow() {
           </p>
         </div>
         <div>
+          <Wifi />
           {rows.map((r) => (
             <div key={r.id} className="border-t-2 border-ink/10 last:border-b-2">
               <button type="button" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)} className="flex w-full items-center justify-between gap-4 py-4 text-left text-[1.2rem] font-bold">
@@ -83,49 +84,6 @@ export default function GoodToKnow() {
             </div>
           ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function Wifi() {
-  const { tx, locale, info } = useSite();
-  const m = MENU_INFO[locale];
-  const [svg, setSvg] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  // kod QR powstaje z danych w panelu, więc po zmianie hasła jest od razu aktualny
-  useEffect(() => {
-    if (!info.wifiPassword) return;
-    let dead = false;
-    const esc = (v: string) => v.replace(/([\\;,:"])/g, "\\$1");
-    void import("qrcode").then(async (qr) => {
-      const s = await qr.toString(`WIFI:T:WPA;S:${esc(info.wifiName)};P:${esc(info.wifiPassword)};;`, { type: "svg", margin: 0, color: { dark: "#21090b", light: "#00000000" } });
-      if (!dead) setSvg(s);
-    });
-    return () => { dead = true; };
-  }, [info.wifiName, info.wifiPassword]);
-
-  return (
-    <div className="flex flex-wrap items-center gap-6">
-      {svg && <div className="h-36 w-36 flex-none [&_svg]:h-full [&_svg]:w-full" role="img" aria-label={m.wifiScanHint} dangerouslySetInnerHTML={{ __html: svg }} />}
-      <div className="min-w-[15rem] flex-1">
-        <p>{m.wifiNetworkLabel}: <strong>{info.wifiName}</strong></p>
-        {info.wifiPassword ? (
-          <>
-            <p>{m.wifiPasswordLabel}: <strong>{info.wifiPassword}</strong></p>
-            <p className="mt-2 max-w-[44ch] opacity-80">{m.wifiScanHint}</p>
-            <button
-              type="button"
-              className="btn bitten mt-4"
-              onClick={() => void navigator.clipboard?.writeText(info.wifiPassword).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2200); })}
-            >
-              {copied ? m.wifiCopied : m.wifiCopy}
-            </button>
-          </>
-        ) : (
-          <p className="mt-1">{tx("wifi.ask")}</p>
-        )}
       </div>
     </div>
   );

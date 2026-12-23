@@ -8,6 +8,7 @@ import Header from "@/components/site/Header";
 import Hero from "@/components/site/Hero";
 import Hunger from "@/components/site/Hunger";
 import MenuSection from "@/components/site/MenuSection";
+import Press from "@/components/site/Press";
 import Stage from "@/components/site/Stage";
 import Story from "@/components/site/Story";
 import Where from "@/components/site/Where";
@@ -21,6 +22,7 @@ export default async function Home() {
   }
   return (
     <Stage>
+      <Press />
       <Header />
       <Flow
         top={<Hero />}
