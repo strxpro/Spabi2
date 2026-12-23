@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useSite } from "@/lib/MenuProvider";
 import LegalLinks from "../LegalLinks";
 import { FacebookIcon, InstagramIcon } from "../SocialIcons";
-import { EdgeBite, Pull } from "./bits";
+import { Pull } from "./bits";
 
 /** Ostatnie zdanie z opisu klienta. Życzenie jest napoczęte: z ostatniej litery ktoś już ugryzł. */
 export default function Footer() {
@@ -36,9 +36,8 @@ export default function Footer() {
   }, []);
 
   return (
-    <footer id="fondo" data-stop className="relative overflow-clip bg-night text-white">
-      <EdgeBite color="var(--color-pink)" at="28%" />
-      <div className="wrap pb-40 pt-[clamp(8rem,24vw,14rem)] md:pb-36">
+    <footer id="fondo" data-stop className="relative overflow-clip text-white">
+      <div className="wrap pb-12 pt-[clamp(3rem,9vw,7rem)]">
         <p className="max-w-[34ch] text-[clamp(1.15rem,4.6vw,1.6rem)] leading-snug">{tx("footer.thanks")}</p>
         <div ref={wish} className="relative mt-5 w-fit pr-[0.1em]">
           <Pull
@@ -92,7 +91,7 @@ export default function Footer() {
 
       <AnimatePresence>
         {cookies && (
-          <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="dialog" aria-label="Cookie" className="fixed inset-x-0 bottom-24 z-[60] mx-auto w-[min(calc(100vw-2rem),30rem)] rounded-[1.2rem] bg-white p-5 text-ink shadow-[0_16px_50px_-10px_rgb(0_0_0/0.5)]">
+          <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} role="dialog" aria-label="Cookie" className="fixed inset-x-0 bottom-4 z-[60] mx-auto w-[min(calc(100vw-2rem),30rem)] rounded-[1.2rem] bg-white p-5 text-ink shadow-[0_16px_50px_-10px_rgb(0_0_0/0.5)]">
             <p>{tx("cookies.text")}</p>
             <button type="button" className="btn bitten mt-4" onClick={() => setCookies(false)}>{tx("cookies.ok")}</button>
           </motion.div>

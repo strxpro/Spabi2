@@ -3,13 +3,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useSite } from "@/lib/MenuProvider";
-import { EdgeBite, Pull, useAct } from "./bits";
+import { Next, Pull, useAct } from "./bits";
 
 /**
- * OPIS KLIENTA, cały, słowo w słowo, ale czytany po jednym akapicie.
- * Obok stoi jeden kształt, który przy każdym akapicie zmienia się w to, o czym mowa,
- * a treść siedzi w wyciętym środku: pinezka z kawałkiem pizzy, torba na kółkach ze strzałką z logo,
- * pizza z kieliszkiem, stół z krzesłami, łapa z sercem.
+ * OPIS KLIENTA, cały, słowo w słowo, ale na jednym ekranie: zaraz pod nim zaczyna się menu.
+ * Pięć krótkich akapitów przewija się w bok (palcem, strzałkami albo kreskami),
+ * a jeden kształt zamienia się w to, o czym mowa: pinezka, torba, kieliszek, stół, łapa.
  * Podkreślone słowa są przyciskami: prowadzą do mapy, telefonu, kategorii w menu.
  */
 
@@ -61,13 +60,12 @@ const parse = (s: string): Bit[] => {
   return out;
 };
 
-const Words = ({ text }: { text: string }) =>
-  text.split(/(\s+)/).map((w, i) => (/^\s*$/.test(w) ? <Fragment key={i}>{w}</Fragment> : <span key={i} className="w">{w}</span>));
 
 export default function Story() {
-  const { tx, locale, show } = useSite();
+  const { tx, show } = useSite();
   const act = useAct();
   const root = useRef<HTMLElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const main = useRef<SVGPathElement>(null);
   const holeA = useRef<SVGPathElement>(null);
   const holeB = useRef<SVGPathElement>(null);
@@ -79,28 +77,36 @@ export default function Story() {
     [tx]
   );
 
-  // słowa zapalają się w tempie czytania
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.utils.toArray<HTMLElement>(".para").forEach((p, n) => {
-          gsap.fromTo(
-            p.querySelectorAll(".w"),
-            { opacity: 0.17 },
-            { opacity: 1, stagger: 0.1, ease: "none", scrollTrigger: { trigger: p, start: "top 88%", end: "bottom 66%", scrub: 0.3 } }
-          );
-          gsap.to({}, { scrollTrigger: { trigger: p, start: "top 72%", end: "bottom 72%", onToggle: (s) => s.isActive && setI(n) } });
-        });
-      });
-      mm.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.utils.toArray<HTMLElement>(".para").forEach((p, n) => {
-          gsap.to({}, { scrollTrigger: { trigger: p, start: "top 72%", end: "bottom 72%", onToggle: (s) => s.isActive && setI(n) } });
-        });
+        // łyżka rozprowadza sos: spirala obraca się razem z przewijaniem
+        gsap.fromTo(".sugo", { rotate: -26, scale: 0.86 }, { rotate: 16, scale: 1.06, ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: 0.6 } });
+        // raz, przy pierwszym wejściu: pasek lekko się wychyla i widać, że dalej jest więcej
+        gsap
+          .timeline({ scrollTrigger: { trigger: rail.current, start: "top 78%", once: true }, delay: 0.5 })
+          .to(".track", { x: -44, duration: 0.42, ease: "power2.out" })
+          .to(".track", { x: 0, duration: 0.7, ease: "elastic.out(1,.55)" });
       });
     },
-    { scope: root, dependencies: [locale, paras], revertOnUpdate: true }
+    { scope: root }
   );
+
+  const cards = () => [...(rail.current?.querySelectorAll<HTMLElement>(".para") ?? [])];
+  const to = (n: number) => {
+    const c = cards();
+    const el = c[Math.min(c.length - 1, Math.max(0, n))];
+    if (el && rail.current) rail.current.scrollTo({ left: el.offsetLeft - c[0].offsetLeft, behavior: "smooth" });
+  };
+  const sync = () => {
+    const el = rail.current;
+    const c = cards();
+    if (!el || c.length < 2) return;
+    const step = c[1].offsetLeft - c[0].offsetLeft;
+    const end = el.scrollLeft >= el.scrollWidth - el.clientWidth - 4;
+    setI(end ? c.length - 1 : Math.min(c.length - 1, Math.round(el.scrollLeft / step)));
+  };
 
   useEffect(() => {
     if (first.current) {
@@ -120,43 +126,60 @@ export default function Story() {
 
   if (!show("story")) return null;
 
-  return (
-    <section ref={root} id="benvenuti" data-stop className="relative bg-pink text-ink">
-      <EdgeBite color="var(--color-night)" at="76%" />
-      <div className="wrap pb-[18vh] pt-[clamp(7rem,22vw,13rem)]">
-        <Pull size="clamp(2.9rem, 12.5vw, 8.5rem)" text={tx("story.title")} className="max-w-[11ch] text-red" to={92} />
-        <div className="mt-[6vh] md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] md:gap-[7vw]">
-          <div className="sticky top-0 z-10 -mx-2 h-[36svh] bg-pink px-2 pt-[4.2rem] md:h-[100svh] md:pt-0">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
-              onClick={() => gsap.fromTo(svg.current, { scaleX: 1.12, scaleY: 0.86 }, { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1.1,.4)" })}
-              className="block h-[calc(36svh-5.4rem)] md:flex md:h-full md:w-full md:items-center"
-            >
-              <svg ref={svg} viewBox="0 0 400 400" className="h-full w-auto md:h-auto md:w-full" style={{ transformOrigin: "50% 100%" }}>
-                <g fill="var(--color-red)">
-                  <path ref={main} d={SHAPES[0].main} />
-                  {SHAPES[0].dots.map(([x, y, r], n) => (
-                    <circle key={n} cx={x} cy={y} r={r} />
-                  ))}
-                </g>
-                <g fill="var(--color-pink)">
-                  <path ref={holeA} d={SHAPES[0].a} />
-                  <path ref={holeB} d={SHAPES[0].b} />
-                </g>
-              </svg>
-            </button>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full h-10 bg-gradient-to-b from-pink to-transparent md:hidden" />
-          </div>
+  const arrow = "bitten grid h-12 w-12 place-items-center rounded-[0.9rem] bg-white text-red transition-opacity disabled:opacity-35";
+  const arrows = (cls: string) => (
+    <span className={`flex gap-2 ${cls}`}>
+      <button type="button" className={arrow} aria-label={tx("nav.prev")} disabled={i === 0} onClick={() => to(i - 1)}><Next className="rotate-180" /></button>
+      <button type="button" className={arrow} aria-label={tx("nav.next")} disabled={i === paras.length - 1} onClick={() => to(i + 1)}><Next /></button>
+    </span>
+  );
 
-          <div className="md:py-[22vh]">
-            {paras.map((p, n) => (
-              <p
-                key={n}
-                className="para flex min-h-[52svh] items-center py-8 font-display text-[clamp(1.6rem,6.6vw,3rem)] font-[650] leading-[1.14] tracking-[-0.01em] [font-stretch:80%] [overflow-wrap:anywhere] md:min-h-[62vh] md:text-[clamp(1.7rem,3.6vw,3rem)]"
-              >
-                <span>
+  return (
+    <section ref={root} id="benvenuti" data-stop className="relative scroll-mt-14 md:scroll-mt-20 overflow-clip text-white">
+      <div aria-hidden="true" className="sugo absolute -right-[46vw] top-[1rem] aspect-square w-[125vw] md:-right-[9vw] md:top-1/2 md:-mt-[27vw] md:w-[54vw]" />
+      <div className="wrap relative pb-[clamp(2rem,5vw,4rem)] pt-[clamp(1.5rem,4vw,4rem)] md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:gap-x-[7vw]">
+        <Pull size="clamp(2.6rem, 7.2vw + 1.2rem, 6.6rem)" text={tx("story.title")} className="max-w-[10ch] md:col-start-1" to={92} />
+
+        <div className="mt-6 flex items-end justify-between gap-4 md:col-start-2 md:row-span-2 md:row-start-1 md:mt-0 md:justify-center">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => {
+              gsap.fromTo(svg.current, { scaleX: 1.12, scaleY: 0.86 }, { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1.1,.4)" });
+              to(i === paras.length - 1 ? 0 : i + 1);
+            }}
+            className="block w-[9.5rem] md:w-[min(26vw,21rem)]"
+          >
+            <svg ref={svg} viewBox="0 0 400 400" className="w-full drop-shadow-[0_10px_18px_rgb(80_0_6/0.4)]" style={{ transformOrigin: "50% 100%" }}>
+              <g fill="var(--color-pink)">
+                <path ref={main} d={SHAPES[0].main} />
+                {SHAPES[0].dots.map(([x, y, r], n) => (
+                  <circle key={n} cx={x} cy={y} r={r} />
+                ))}
+              </g>
+              <g fill="var(--color-red)">
+                <path ref={holeA} d={SHAPES[0].a} />
+                <path ref={holeB} d={SHAPES[0].b} />
+              </g>
+            </svg>
+          </button>
+          {arrows("md:hidden")}
+        </div>
+
+        <div className="md:col-start-1 md:mt-8">
+          <div
+            ref={rail}
+            onScroll={sync}
+            className="noscroll -mx-[clamp(1.25rem,5vw,4rem)] mt-6 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-px-[clamp(1.25rem,5vw,4rem)] px-[clamp(1.25rem,5vw,4rem)] md:mx-0 md:mt-0 md:scroll-px-0 md:px-0"
+          >
+            <div className="track flex w-max max-w-none md:w-full">
+              {paras.map((p, n) => (
+                <p
+                  key={n}
+                  data-on={n === i}
+                  className="para w-[80vw] flex-none snap-start pr-7 font-display text-[clamp(1.4rem,5.9vw,2.1rem)] font-[620] leading-[1.18] tracking-[-0.005em] opacity-35 transition-opacity duration-500 [--key-hover:var(--color-red)] [--key:var(--color-pink)] [font-stretch:82%] [overflow-wrap:anywhere] data-[on=true]:opacity-100 last:w-[calc(100vw-2*clamp(1.25rem,5vw,4rem))] md:w-full md:pr-10 md:last:w-full md:text-[clamp(1.5rem,2.5vw,2.35rem)]"
+                >
                   {parse(p).map((b, k) =>
                     b.act ? (
                       // <a>, nie <button>: przycisk nie łamie się między wierszami
@@ -165,22 +188,36 @@ export default function Story() {
                         role="button"
                         tabIndex={0}
                         className="key cursor-pointer"
-                        onClick={(e) => act(b.act!, e.currentTarget)}
+                        onFocus={() => to(n)}
+                        onClick={(e) => (n === i ? act(b.act!, e.currentTarget) : to(n))}
                         onKeyDown={(e) => {
                           if (e.key !== "Enter" && e.key !== " ") return;
                           e.preventDefault();
                           act(b.act!, e.currentTarget);
                         }}
                       >
-                        <Words text={b.text} />
+                        {b.text}
                       </a>
                     ) : (
-                      <Words key={k} text={b.text} />
+                      <Fragment key={k}>{b.text}</Fragment>
                     )
                   )}
-                </span>
-              </p>
-            ))}
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="mt-6 flex items-center gap-6 md:mt-9">
+            {arrows("hidden md:flex")}
+            {/* tyle kresek, ile akapitów: widać, gdzie jesteś i ile zostało */}
+            <div className="flex max-w-md flex-1 gap-1.5">
+              {paras.map((_, n) => (
+                <button key={n} type="button" aria-label={`${n + 1} / ${paras.length}`} aria-current={n === i ? "true" : undefined} onClick={() => to(n)} className="grid h-8 flex-1 place-items-center">
+                  <span className="relative block h-1 w-full overflow-hidden rounded-full bg-white/30">
+                    <span className="absolute inset-0 origin-left bg-white transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: `scaleX(${n <= i ? 1 : 0})` }} />
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

@@ -1007,7 +1007,7 @@ export default function ReserveWidget() {
   if (!orderingEnabled) return null;
 
   return (
-    <section id="rezerwacja" data-stop className="scroll-mt-24 bg-cream-soft py-16 md:py-24">
+    <section id="rezerwacja" data-stop className="scroll-mt-24 py-16 md:py-24">
       <AnimatePresence>{done && <Confetti key="confetti" />}</AnimatePresence>
 
       {/* toast powracającego / zablokowanego gościa */}

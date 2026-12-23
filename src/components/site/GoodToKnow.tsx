@@ -58,7 +58,7 @@ export default function GoodToKnow() {
   ];
 
   return (
-    <div className="bg-cream-soft">
+    <div>
       <div className="wrap grid gap-x-16 pb-[clamp(6rem,14vw,10rem)] pt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div>
           <h3 className="big text-[clamp(2.1rem,9vw,3.6rem)]">{tx("menu.info")}</h3>

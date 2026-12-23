@@ -6,13 +6,16 @@ Next.js 16, React 19, Tailwind 4, GSAP (ScrollTrigger, MorphSVG), Framer Motion,
 
 ## Pomysł: kęs
 
-Wszystko jest zbudowane z jednego kształtu, nadgryzienia (`src/lib/bite.ts`).
+Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie przez całą stronę bez ostrych krawędzi.
 
-- **Ładowanie i przejście „Głodny…?"**: pizza znika kęs po kęsie, potem zjedzony zostaje cały ekran (`site/Stage.tsx`)
-- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, logo zachodzi za dach (`site/Hero.tsx`)
-- **Pięć przycisków** ze szkicu klienta plus `»` z logo (`site/Dock.tsx`)
-- **Opis klienta** z jednym kształtem, który zmienia się przy każdym akapicie (`site/Story.tsx`)
+- **Ładowanie i przejście „Głodny…?"**: pizza znika kęs po kęsie, potem zjedzony zostaje cały ekran. Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
+- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, nad dachem gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
+- **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w panelu (`site/Header.tsx`)
+- **Tło**: gwiazdy → sos → ciasto → bazylia → ciasto → gwiazdy. `site/Flow.tsx` sam liczy przejście między sąsiednimi sekcjami, także gdy którąś ukryjesz. Faktury leżą w `src/app/tex`
+- **Opis klienta** na jednym ekranie, pięć akapitów przewijanych w bok i kształt, który zmienia się przy każdym (`site/Story.tsx`)
 - **„Ile masz głodu?"** układa zamówienie z żywego menu (`site/Hunger.tsx`, `lib/hunger.ts`)
+
+Kolejność: hero, opis, menu, głód, kontakt, dojazd, stopka.
 
 ## Gdzie co zmienić
 

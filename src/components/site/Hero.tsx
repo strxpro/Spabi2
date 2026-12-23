@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useSite } from "@/lib/MenuProvider";
-import { StatusLine } from "./bits";
+import { Next, StatusLine, useAct } from "./bits";
 import { useStage } from "./Stage";
+import Stars from "./Stars";
 
 /**
  * HERO = zdjęcie i logo klienta, rozcięte na warstwy.
  * Po ekranie ładowania weranda jest ciemna, a potem zapalają się kolejne okna, od drzwi w lewo.
- * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi i zapala światła.
+ * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi światła, a gwiazdy świecą wtedy mocniej.
+ * Dwa przyciski leżą na ulicy, pod kciukiem.
  */
 
 /** Pola okien w % szerokości zdjęcia (słupki werandy). Kolejność = kolejność zapalania. */
@@ -18,7 +20,8 @@ const PANES: [number, number][] = [
 ];
 
 export default function Hero() {
-  const { tx, img } = useSite();
+  const { tx, img, tel, show, reservationsEnabled } = useSite();
+  const act = useAct();
   const { ready } = useStage();
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -72,6 +75,7 @@ export default function Hero() {
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const st = { trigger: root.current, start: "top top", end: "bottom top", scrub: true };
         gsap.to(".hero-logo", { yPercent: 92, scale: 0.94, ease: "none", scrollTrigger: st });
+        gsap.to(".hero-sky", { yPercent: 16, ease: "none", scrollTrigger: st });
         gsap.to(".hero-house", { yPercent: 9, ease: "none", scrollTrigger: st });
       });
     },
@@ -81,7 +85,7 @@ export default function Hero() {
   const flicker = (i: number) => (lights ? `lamp .62s ${0.12 + i * 0.13}s both` : "none");
 
   return (
-    <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden bg-night text-white">
+    <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden text-white">
       <style>{`
         @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
         @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
@@ -91,6 +95,8 @@ export default function Hero() {
       <div className="absolute left-0 top-0 z-20 flex h-16 items-center pl-[clamp(1.25rem,5vw,4rem)] text-[0.95rem] font-semibold md:h-20 md:text-base">
         <StatusLine />
       </div>
+
+      <Stars on={ready} bright={!lights} className="hero-sky z-0 h-[74svh]" />
 
       {/* logo: za dachem */}
       <div className="hero-logo absolute inset-x-0 top-[15svh] z-0 mx-auto w-[min(96vw,41rem)] md:top-[9svh]">
@@ -141,7 +147,26 @@ export default function Hero() {
         </button>
       </div>
       {/* ulica gaśnie w czerń, na niej leżą przyciski */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[26svh] bg-gradient-to-t from-night via-night/70 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[30svh] bg-gradient-to-t from-night via-night/75 to-transparent" />
+      <div
+        className="absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[min(calc(100vw-2.5rem),30rem)] gap-2.5 md:bottom-10"
+        style={{ opacity: ready ? 1 : 0, transform: ready ? "none" : "translateY(60px)", transition: "opacity .5s 1s, transform .9s 1s cubic-bezier(.16,1,.3,1)" }}
+      >
+        {show("menu") && (
+          <button type="button" onClick={(e) => act("menu", e.currentTarget)} className="btn bitten min-h-[3.6rem] flex-[1.5] text-[1.1rem]">
+            {tx("hero.menu")} <Next className="nudge" />
+          </button>
+        )}
+        {reservationsEnabled && show("contact") ? (
+          <button type="button" onClick={(e) => act("table", e.currentTarget)} className="btn bitten min-h-[3.6rem] flex-1 text-[1.1rem]" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
+            {tx("hero.table")}
+          </button>
+        ) : (
+          <a href={tel} className="btn bitten min-h-[3.6rem] flex-1 text-[1.1rem]" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
+            {tx("hero.call")}
+          </a>
+        )}
+      </div>
     </section>
   );
 }

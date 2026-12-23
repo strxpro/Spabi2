@@ -63,7 +63,7 @@ export const DEFAULT_HOURS: Record<string, Range[]> = { "0": DAY, "1": DAY, "2":
 const b = (action: ButtonAction, it: string, pl: string, en: string, es: string, fr: string, de: string): SiteButton => ({
   action, on: true, label: { it, pl, en, es, fr, de },
 });
-/** Pięć przycisków ze szkicu klienta. */
+/** Pięć przycisków ze szkicu klienta: panel w prawym górnym rogu. */
 export const DEFAULT_BUTTONS: SiteButton[] = [
   b("menu", "Menù", "Menu", "Menu", "Menú", "Menu", "Karte"),
   b("contact", "Scrivici", "Napisz", "Write", "Escribe", "Écrire", "Kontakt"),

@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import ReserveWidget from "@/components/ReserveWidget";
 import Contact from "@/components/site/Contact";
-import Dock from "@/components/site/Dock";
+import Flow from "@/components/site/Flow";
 import Footer from "@/components/site/Footer";
 import Gate from "@/components/site/Gate";
+import Header from "@/components/site/Header";
 import Hero from "@/components/site/Hero";
 import Hunger from "@/components/site/Hunger";
 import MenuSection from "@/components/site/MenuSection";
@@ -20,17 +21,17 @@ export default async function Home() {
   }
   return (
     <Stage>
-      <Dock />
-      <main>
-        <Hero />
-        <Story />
-        <Hunger />
-        <MenuSection />
-        <ReserveWidget />
-        <Where />
-        <Contact />
-      </main>
-      <Footer />
+      <Header />
+      <Flow
+        top={<Hero />}
+        story={<Story />}
+        menu={<MenuSection />}
+        order={<ReserveWidget />}
+        hunger={<Hunger />}
+        contact={<Contact />}
+        where={<Where />}
+        footer={<Footer />}
+      />
     </Stage>
   );
 }

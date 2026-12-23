@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSite } from "@/lib/MenuProvider";
 import { PREVIEW } from "@/lib/supabaseConfig";
-import { EdgeBite, HoursTable, Next, Pull, StatusLine } from "./bits";
+import { HoursTable, Next, Pull, StatusLine } from "./bits";
 
 /** DOJAZD: prawdziwe wejście ze zdjęcia klienta, adres, godziny i mapa otwierana na życzenie. */
 export default function Where() {
@@ -13,9 +13,8 @@ export default function Where() {
   const facts = [tx("where.f1"), tx("where.f2"), tx("where.f3"), tx("where.f4")].filter((f) => f.trim());
 
   return (
-    <section id="dove" data-stop className="relative overflow-clip bg-basil text-white">
-      <EdgeBite color="var(--color-cream-soft)" at="30%" />
-      <div className="wrap pb-[clamp(7rem,16vw,11rem)] pt-[clamp(7rem,22vw,12rem)]">
+    <section id="dove" data-stop className="relative scroll-mt-14 md:scroll-mt-20 overflow-clip text-white">
+      <div className="wrap pb-[clamp(3rem,7vw,6rem)] pt-[clamp(1.5rem,4vw,3.5rem)]">
         <Pull size="clamp(2.8rem, 12.5vw, 8rem)" text={tx("where.title")} className="max-w-[12ch] text-pink" to={90} />
         <div className="mt-10 grid gap-x-[6vw] gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <figure>
@@ -25,7 +24,7 @@ export default function Where() {
               <img src={img("entrance")} alt={tx("where.hint")} loading="lazy" width={700} height={510} className="aspect-[7/5.1] w-full object-cover" />
               {!PREVIEW && (
                 <>
-                  <div className="absolute inset-0 bg-basil" style={{ clipPath: `circle(${map ? "150%" : "0%"} at 88% 88%)`, transition: "clip-path .8s cubic-bezier(.7,0,.2,1)" }}>
+                  <div className="absolute inset-0 bg-night" style={{ clipPath: `circle(${map ? "150%" : "0%"} at 88% 88%)`, transition: "clip-path .8s cubic-bezier(.7,0,.2,1)" }}>
                     {map && (
                       <iframe
                         title={tx("where.map")}
@@ -36,7 +35,7 @@ export default function Where() {
                       />
                     )}
                   </div>
-                  <button type="button" onClick={() => setMap((v) => !v)} aria-expanded={map} className="btn bitten absolute bottom-3 right-3" style={{ "--btn": "#fff", "--btn-ink": "var(--color-basil)" } as React.CSSProperties}>
+                  <button type="button" onClick={() => setMap((v) => !v)} aria-expanded={map} className="btn bitten absolute bottom-3 right-3" style={{ "--btn": "#fff", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
                     {map ? tx("nav.close") : tx("where.map")}
                   </button>
                 </>
@@ -52,7 +51,7 @@ export default function Where() {
               {info.city}
             </address>
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn bitten" style={{ "--btn": "var(--color-pink)", "--btn-ink": "var(--color-basil)" } as React.CSSProperties}>
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn bitten" style={{ "--btn": "var(--color-pink)", "--btn-ink": "var(--color-ink)" } as React.CSSProperties}>
                 {tx("where.go")} <Next />
               </a>
               <a href={tel} className="btn bitten" style={{ "--btn": "rgb(255 255 255 / .14)" } as React.CSSProperties}>

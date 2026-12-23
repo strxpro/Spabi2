@@ -17,55 +17,6 @@ export function Next({ className = "" }: { className?: string }) {
   );
 }
 
-/** Kęs na granicy sekcji: nowa sekcja jest nadgryziona i widać poprzednią. */
-export function EdgeBite({ color, at = "72%", size = "clamp(7rem, 24vw, 17rem)" }: { color: string; at?: string; size?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        // dwa „chapsy", nie płynne powiększenie
-        setTimeout(() => setN(1), 120);
-        setTimeout(() => setN(2), 430);
-      },
-      { rootMargin: "0px 0px -22% 0px" }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const teeth = Array.from({ length: 5 }, (_, i) => {
-    const t = Math.PI / 2 + ((i - 2) / 4) * Math.PI * 0.8;
-    return { x: 100 + Math.cos(t) * 66, y: -14 + Math.sin(t) * 66 };
-  });
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className="pointer-events-none absolute top-[-1px] z-[1] overflow-hidden"
-      style={{ left: at, width: size, transform: "translateX(-50%)", aspectRatio: "200 / 88" }}
-    >
-      <svg viewBox="0 0 200 88" className="block w-full" fill={color}>
-        <g
-          style={{
-            transform: `scale(${[0, 0.58, 1][n]})`,
-            transformOrigin: n < 2 ? "128px 0px" : "100px 0px",
-            transition: "transform .24s var(--ease-chomp)",
-          }}
-        >
-          <circle cx="100" cy="-16" r="74" />
-          {teeth.map((p, i) => (
-            <circle key={i} cx={p.x} cy={p.y} r="32" />
-          ))}
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 /**
  * Tytuł, którego litery rozciągają się, gdy wchodzi na ekran.
  * Rozmiar dopasowuje się do najdłuższego słowa: „Speisekarte" mieści się na telefonie tak samo jak „Menù",
@@ -150,7 +101,7 @@ export function HoursTable({ className = "" }: { className?: string }) {
         <li key={d} className={`flex items-baseline justify-between gap-6 py-1.5 ${today === d ? "font-bold" : "opacity-75"}`}>
           <span className="first-letter:uppercase">{dayName(d, locale)}</span>
           <span className="tabular-nums">
-            {(OPENING[d] ?? []).length ? OPENING[d].map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join("  ") : tx("hours.closed")}
+            {(OPENING[d] ?? []).length ? OPENING[d].map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join("\u2003") : tx("hours.closed")}
           </span>
         </li>
       ))}
@@ -161,7 +112,7 @@ export function HoursTable({ className = "" }: { className?: string }) {
 /** Jedno miejsce dla wszystkich akcji: przyciski, słowa w opisie, pomocnik. */
 export function useAct() {
   const stage = useStage();
-  const { tel, orderingEnabled, show } = useSite();
+  const { tx, tel, orderingEnabled, show, buttons, label } = useSite();
   const { openReserve } = useReservation();
   return (action: ButtonAction | string, el?: Element | null, url?: string) => {
     const r = el?.getBoundingClientRect();
@@ -170,19 +121,27 @@ export function useAct() {
       window.dispatchEvent(new CustomEvent("spabi-menu", { detail: { cat } }));
       setTimeout(() => stage.go(document.getElementById(`cat-${cat}`) ? `#cat-${cat}` : "#menu", from), 60);
     };
+    /** Pod kurtyną pada nazwa miejsca, do którego idziemy; do jedzenia zawsze „Głodny…?". */
+    const say = (a: ButtonAction, key: "contact.title" | "where.title") => {
+      const b = buttons.find((x) => x.action === a);
+      return b ? label(b) : tx(key);
+    };
     if (action.startsWith("menu:")) return menuAt(action.slice(5));
     switch (action) {
       case "menu":
         return stage.go("#menu", from);
       case "contact":
-        return stage.go("#contatti", from);
+        return stage.go("#contatti", from, say("contact", "contact.title"));
+      case "table":
+        window.dispatchEvent(new CustomEvent("spabi-table"));
+        return stage.go("#contatti", from, say("contact", "contact.title"));
       case "where":
-        return stage.go("#dove", from);
+        return stage.go("#dove", from, say("where", "where.title"));
       case "hunger":
         return show("hunger") ? stage.go("#fame", from) : stage.go("#menu", from);
       case "veranda":
         window.dispatchEvent(new CustomEvent("spabi-veranda"));
-        return stage.go("#top", from);
+        return stage.go("#top", from, "");
       case "order":
         // zamówienia online wyłączone w panelu → na wynos zamawia się telefonem
         if (orderingEnabled) return openReserve();
@@ -192,9 +151,9 @@ export function useAct() {
         window.location.href = tel;
         return;
       case "hours":
-        return void window.dispatchEvent(new CustomEvent("spabi-dock", { detail: "hours" }));
+        return void window.dispatchEvent(new CustomEvent("spabi-panel", { detail: "hours" }));
       case "lang":
-        return void window.dispatchEvent(new CustomEvent("spabi-dock", { detail: "lang" }));
+        return void window.dispatchEvent(new CustomEvent("spabi-panel", { detail: "lang" }));
       case "link":
         if (url) window.open(url, url.startsWith("/") ? "_self" : "_blank", "noopener");
     }

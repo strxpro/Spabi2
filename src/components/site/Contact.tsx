@@ -9,7 +9,7 @@ import { smoothScrollTo } from "@/lib/smoothScroll";
 import { PREVIEW } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabase";
 import DialSelect, { DIAL_COUNTRIES, type DialCountry } from "../DialSelect";
-import { EdgeBite, Next, Pull } from "./bits";
+import { Next, Pull } from "./bits";
 
 /**
  * KONTAKT: ten sam obieg co dotąd (/api/contact → tłumaczenie na włoski, zapis w panelu,
@@ -43,6 +43,13 @@ export default function Contact() {
     const id = setTimeout(() => smoothScrollTo(ok.current, { block: "center" }), 260);
     return () => clearTimeout(id);
   }, [sent]);
+
+  // „Prenota" z ekranu otwarcia otwiera od razu właściwą zakładkę
+  useEffect(() => {
+    const h = () => { setSent(null); setKind("table"); };
+    window.addEventListener("spabi-table", h);
+    return () => window.removeEventListener("spabi-table", h);
+  }, []);
 
   // kierunkowy idzie za językiem, dopóki numer jest pusty
   useEffect(() => {
@@ -92,9 +99,8 @@ export default function Contact() {
   if (!show("contact")) return null;
 
   return (
-    <section id="contatti" data-stop className="relative bg-pink text-ink">
-      <EdgeBite color="var(--color-basil)" at="70%" />
-      <div className="wrap grid gap-x-[7vw] gap-y-10 pb-[clamp(7rem,16vw,11rem)] pt-[clamp(7rem,22vw,12rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <section id="contatti" data-stop className="relative scroll-mt-14 md:scroll-mt-20 text-ink">
+      <div className="wrap grid gap-x-[7vw] gap-y-10 pb-[clamp(3rem,7vw,6rem)] pt-[clamp(1.5rem,4vw,3.5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <Pull size="clamp(3rem, 14vw, 8rem)" text={tx("contact.title")} className="lg:col-span-2 max-w-[8ch] text-red" to={92} />
         <div>
           <p className="max-w-[36ch] text-[1.125rem]">{tx("contact.sub")}</p>
@@ -115,7 +121,7 @@ export default function Contact() {
           ) : (
             <motion.form key="form" onSubmit={send} exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }} className="grid grid-cols-[minmax(0,1fr)] gap-5 self-start" noValidate>
               {reservationsEnabled && (
-                <div role="tablist" className="flex w-fit gap-1 rounded-[1rem] bg-white/60 p-1">
+                <div role="tablist" className="flex w-fit gap-1 rounded-[1rem] bg-ink/[0.07] p-1">
                   {(["message", "table"] as const).map((k) => (
                     <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => { setKind(k); setErr(""); }} className={`relative min-h-11 rounded-[0.8rem] px-5 font-bold ${mode === k ? "text-white" : ""}`}>
                       {mode === k && <motion.span layoutId="ct" className="absolute inset-0 rounded-[0.8rem] bg-red" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
@@ -171,7 +177,7 @@ function TablePick({ people, setPeople, day, setDay, time, setTime }: { people: 
     }).filter((x) => x.all.length);
   }, []);
   const cur = days.find((x) => x.iso === day);
-  const pill = (on: boolean) => `flex-none rounded-[0.8rem] px-3.5 min-h-12 font-bold tabular-nums transition-colors ${on ? "bg-red text-white" : "bg-white/60 hover:bg-white"}`;
+  const pill = (on: boolean) => `flex-none rounded-[0.8rem] px-3.5 min-h-12 font-bold tabular-nums transition-colors ${on ? "bg-red text-white" : "bg-ink/[0.07] hover:bg-ink/[0.13]"}`;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 pb-1">
       <div className="flex items-center justify-between gap-4">

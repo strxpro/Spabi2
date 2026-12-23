@@ -12,7 +12,7 @@ import { itemName, itemNameAll } from "@/lib/menuItems";
 import { noteText } from "@/lib/menuNotes";
 import { useSite } from "@/lib/MenuProvider";
 import { useReservation } from "@/lib/ReservationProvider";
-import { EdgeBite, Next, Pull } from "./bits";
+import { Next, Pull } from "./bits";
 import GoodToKnow from "./GoodToKnow";
 
 /**
@@ -38,12 +38,24 @@ const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu,
 export default function MenuSection() {
   const { tx, menu, locale, show } = useSite();
   const [group, setGroup] = useState<Group>("pizza");
+  const [dir, setDir] = useState(1);
   const [open, setOpen] = useState<string | null>("pizze-speciali");
   const [find, setFind] = useState(false);
   const [q, setQ] = useState("");
+  const [stuck, setStuck] = useState(false);
+  const sill = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
+
+  // pasek dostaje własne tło dopiero, gdy się przyklei
+  useEffect(() => {
+    const el = sill.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // wybrana grupa zawsze w całości widoczna, także na wąskim telefonie
   useEffect(() => {
@@ -94,6 +106,7 @@ export default function MenuSection() {
   const cats = menu.filter((c) => groupOf(c.id) === group);
 
   const pick = (g: Group) => {
+    setDir(GROUPS.indexOf(g) < GROUPS.indexOf(group) ? -1 : 1);
     setGroup(g);
     setOpen(menu.find((c) => groupOf(c.id) === g)?.id ?? null);
     // jeśli czytamy środek listy, wróć na jej początek
@@ -105,14 +118,14 @@ export default function MenuSection() {
   };
 
   return (
-    <section id="menu" data-stop className="relative bg-paper text-ink">
-      <EdgeBite color="var(--color-red)" at="64%" />
-      <div className="wrap pt-[clamp(7rem,22vw,12rem)]">
+    <section id="menu" data-stop className="relative scroll-mt-14 md:scroll-mt-20 text-ink">
+      <div className="wrap pt-[clamp(1.5rem,4vw,3.5rem)]">
         <Pull size="clamp(4rem, 24vw, 15rem)" text={tx("menu.title")} className="text-red" from={50} to={110} />
       </div>
 
       <div className="mt-6">
-        <div ref={bar} className="sticky top-0 z-20 bg-paper">
+        <div ref={sill} aria-hidden="true" className="h-px" />
+        <div ref={bar} className={`sticky top-0 z-20 transition-shadow duration-300 ${stuck ? "dough shadow-[0_12px_24px_-18px_rgb(33_9_11/0.5)]" : ""}`}>
           <div className="wrap flex h-[4.4rem] items-center gap-2 !pr-[clamp(4.6rem,9vw,8rem)]">
             <button
               type="button"
@@ -169,7 +182,10 @@ export default function MenuSection() {
               </ul>
             </div>
           ) : (
-            cats.map((c) => <Category key={c.id} cat={c} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)
+            // nowa grupa wjeżdża z tej strony, po której leży jej przycisk
+            <div key={group} className="come" style={{ "--d": dir } as React.CSSProperties}>
+              {cats.map((c, n) => <Category key={c.id} cat={c} demo={n === 0} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
+            </div>
           )}
         </div>
       </div>
@@ -178,7 +194,7 @@ export default function MenuSection() {
   );
 }
 
-function Category({ cat, open, toggle }: { cat: MenuCategory; open: boolean; toggle: () => void }) {
+function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolean; toggle: () => void; demo?: boolean }) {
   const { locale } = useSite();
   const foot = catFootnote(cat.id, locale, cat.footnote);
   return (
@@ -197,8 +213,8 @@ function Category({ cat, open, toggle }: { cat: MenuCategory; open: boolean; tog
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
             <ul className="grid gap-x-16 pb-6 lg:grid-cols-2">
-              {cat.items.map((it) => (
-                <Dish key={it.name} cat={cat} it={it} />
+              {cat.items.map((it, n) => (
+                <Dish key={it.name} cat={cat} it={it} n={n} demo={demo && n === 0} />
               ))}
             </ul>
             {foot && <p className="max-w-[70ch] pb-8 text-[0.95rem] opacity-70">{foot}</p>}
@@ -209,10 +225,25 @@ function Category({ cat, open, toggle }: { cat: MenuCategory; open: boolean; tog
   );
 }
 
-function Dish({ cat, it, hint }: { cat: MenuCategory; it: MenuItem; hint?: string }) {
+/** Pierwsze danie raz samo się otwiera: od razu widać, że dania można dotknąć i co znaczą cyferki. */
+let shown = false;
+
+function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem; hint?: string; n?: number; demo?: boolean }) {
   const { tx, locale, orderingEnabled } = useSite();
   const { add, inc, dec, qtyOf } = useReservation();
   const [more, setMore] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!demo || shown || !el) return;
+    let id: ReturnType<typeof setTimeout>;
+    const io = new IntersectionObserver(([e]) => {
+      clearTimeout(id);
+      if (e.isIntersecting) id = setTimeout(() => { shown = true; io.disconnect(); setMore(true); }, 900);
+    }, { rootMargin: "-20% 0px -25% 0px" });
+    io.observe(el);
+    return () => { clearTimeout(id); io.disconnect(); };
+  }, [demo]);
   const key = it.slug ?? it.name;
   const qty = qtyOf(key);
   const all = effectiveAllergens(it.allergens, { name: it.name, ing: it.ing, categoryId: cat.id, categoryTitle: cat.title });
@@ -222,7 +253,7 @@ function Dish({ cat, it, hint }: { cat: MenuCategory; it: MenuItem; hint?: strin
   const note = it.note ? noteText(it.note, locale) : "";
 
   return (
-    <li className="border-t border-ink/10 first:border-0 lg:[&:nth-child(2)]:border-0">
+    <li ref={row} className="rise border-t border-ink/10 first:border-0 lg:[&:nth-child(2)]:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
       <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-5 py-4 text-left">
         <span className="min-w-0">
           <span className="pull font-display text-[1.22rem] font-bold leading-tight [font-stretch:84%] group-hover:text-red group-hover:[font-stretch:98%] group-aria-expanded:text-red group-aria-expanded:[font-stretch:98%]">

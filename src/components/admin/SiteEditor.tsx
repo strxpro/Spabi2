@@ -437,10 +437,10 @@ function Photos({ c, save, secret, say }: { c: SiteContent; save: Save; secret: 
 }
 
 const COLOR: Record<ColorKey, [string, string]> = {
-  red: ["Pomodoro", "Titoli, tasti, «Quanta fame hai?»"],
-  pink: ["Mortadella", "Benvenuti, contatti, caricamento"],
-  basil: ["Basilico", "Dove siamo"],
-  night: ["Notte", "Apertura e fondo pagina"],
+  red: ["Pomodoro", "Benvenuti, titoli, tasti"],
+  pink: ["Mortadella", "Titoli sul nero e sul verde, sfumature, caricamento"],
+  basil: ["Basilico", "Quanta fame hai?"],
+  night: ["Notte", "Apertura, dove siamo, fondo pagina"],
   amber: ["Lampade", "Il segno «aperti ora»"],
 };
 

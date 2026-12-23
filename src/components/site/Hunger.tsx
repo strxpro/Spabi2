@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSite } from "@/lib/MenuProvider";
 import { useReservation } from "@/lib/ReservationProvider";
@@ -8,7 +8,7 @@ import { firstPrice, plan, type Who } from "@/lib/hunger";
 import { ingredientsText } from "@/lib/ingredients";
 import { itemName } from "@/lib/menuItems";
 import { euroPrice, hasAmount } from "@/lib/currency";
-import { EdgeBite, Next, Pull, useAct } from "./bits";
+import { Next, Pull, useAct } from "./bits";
 import PizzaBites from "./PizzaBites";
 
 /** POMOCNIK: przesuwasz głód, pizza znika kęs po kęsie, a z drukarki wychodzi gotowa comanda. */
@@ -33,6 +33,22 @@ export default function Hunger() {
     setSeed(1 + Math.floor(Math.random() * 90));
   }, []);
 
+  // raz, gdy suwak wjeżdża na ekran, sam się przesuwa: widać, do czego służy
+  const range = useRef<HTMLInputElement>(null);
+  const mine = useRef(false);
+  useEffect(() => {
+    const el = range.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ids: ReturnType<typeof setTimeout>[] = [];
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      [3, 4, 2].forEach((v, n) => ids.push(setTimeout(() => !mine.current && setLvl(v), 500 + n * 420)));
+    }, { rootMargin: "0px 0px -18% 0px" });
+    io.observe(el);
+    return () => { io.disconnect(); ids.forEach(clearTimeout); };
+  }, []);
+
   const p = useMemo(() => plan(menu, lvl + 1, who, { noMeat, noMilk }, seed), [menu, lvl, who, noMeat, noMilk, seed]);
   const cover = (firstPrice(info.cover) ?? 0) * p.people;
   const levels = [tx("hunger.l1"), tx("hunger.l2"), tx("hunger.l3"), tx("hunger.l4"), tx("hunger.l5")];
@@ -46,7 +62,7 @@ export default function Hunger() {
       aria-checked={radio ? on : undefined}
       aria-pressed={radio ? undefined : on}
       onClick={fn}
-      className={`min-h-11 rounded-[0.8rem] px-4 text-[1rem] font-bold transition-colors duration-200 ${on ? "bg-white text-red" : "bg-white/15 text-white hover:bg-white/25"}`}
+      className={`min-h-11 rounded-[0.8rem] px-4 text-[1rem] font-bold transition-colors duration-200 ${on ? "bg-white text-basil" : "bg-white/15 text-white hover:bg-white/25"}`}
     >
       {label}
     </button>
@@ -61,11 +77,10 @@ export default function Hunger() {
   };
 
   return (
-    <section id="fame" data-stop className="relative overflow-clip bg-red text-white">
-      <EdgeBite color="var(--color-pink)" at="24%" />
-      <div className="wrap grid gap-x-[6vw] pb-[clamp(7rem,16vw,11rem)] pt-[clamp(7rem,22vw,12rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <section id="fame" data-stop className="relative scroll-mt-14 md:scroll-mt-20 overflow-clip text-white">
+      <div className="wrap grid gap-x-[6vw] pb-[clamp(3rem,7vw,6rem)] pt-[clamp(1.5rem,4vw,3.5rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div>
-          <Pull size="clamp(3rem, 14vw, 8.5rem)" text={tx("hunger.title")} className="max-w-[9ch]" to={98} />
+          <Pull size="clamp(3rem, 14vw, 8.5rem)" text={tx("hunger.title")} className="max-w-[9ch] text-pink" to={98} />
           <p className="mt-5 max-w-[34ch] text-[1.125rem]">{tx("hunger.sub")}</p>
 
           <div className="relative mt-6 lg:mt-10">
@@ -93,12 +108,15 @@ export default function Hunger() {
           </div>
 
           <input
+            ref={range}
             type="range"
+            onPointerDown={() => { mine.current = true; }}
             min={0}
             max={4}
             step={1}
             value={lvl}
             onChange={(e) => {
+              mine.current = true;
               setLvl(Number(e.target.value));
               navigator.vibrate?.(12);
             }}

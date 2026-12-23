@@ -21,8 +21,8 @@ import { useSite } from "@/lib/MenuProvider";
 type StageCtx = {
   /** false dopóki trwa ładowanie */
   ready: boolean;
-  /** przejście do sekcji (#id) z kurtyną; punkt = skąd rozlewa się sos */
-  go: (hash: string, from?: { x: number; y: number }) => void;
+  /** przejście do sekcji (#id) z kurtyną; punkt = skąd rozlewa się sos, say = słowo (domyślnie „Głodny…?", "" = bez słowa) */
+  go: (hash: string, from?: { x: number; y: number }, say?: string) => void;
   /** płynne przewinięcie bez kurtyny */
   glide: (hash: string) => void;
   lock: (on: boolean) => void;
@@ -38,7 +38,10 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const top = (hash: string) => {
   const el = hash === "#top" ? document.body : document.querySelector<HTMLElement>(hash);
-  return el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY) : null;
+  if (!el) return null;
+  // kategoria w menu zatrzymuje się pod przyklejonym paskiem
+  const m = el === document.body ? 0 : parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  return Math.max(0, el.getBoundingClientRect().top + window.scrollY - m);
 };
 
 export default function Stage({ children }: { children: React.ReactNode }) {
@@ -49,6 +52,7 @@ export default function Stage({ children }: { children: React.ReactNode }) {
   const [shown, setShown] = useState(true);
   const [mode, setMode] = useState<"load" | "jump">("load");
   const [word, setWord] = useState<"hungry" | "ready">("hungry");
+  const [say, setSay] = useState<string | null>(null);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const cover = useRef<HTMLDivElement>(null);
@@ -356,7 +360,7 @@ export default function Stage({ children }: { children: React.ReactNode }) {
 
   /* ── PRZEJŚCIE „GŁODNY…?" ── */
   const go = useCallback(
-    async (hash: string, from?: { x: number; y: number }) => {
+    async (hash: string, from?: { x: number; y: number }, say?: string) => {
       if (busy.current) return;
       const y0 = top(hash);
       if (y0 === null) return;
@@ -369,6 +373,7 @@ export default function Stage({ children }: { children: React.ReactNode }) {
       busy.current = true;
       setMode("jump");
       setWord("hungry");
+      setSay(say ?? null);
       setShown(true);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const cv = canvas.current;
@@ -421,7 +426,7 @@ export default function Stage({ children }: { children: React.ReactNode }) {
       jump();
       ScrollTrigger.refresh();
       jump();
-      await wait(430);
+      await wait(say === "" ? 120 : 460);
       if (wordRef.current) wordRef.current.style.opacity = "0";
       if (cover.current) cover.current.style.background = "transparent";
       await eatScreen(paint);
@@ -452,7 +457,7 @@ export default function Stage({ children }: { children: React.ReactNode }) {
                 : { top: "50%", transform: "translateY(-50%)", color: "var(--color-pink)", opacity: 0 }
             }
           >
-            <Stretch key={word + mode} text={tx(word === "hungry" ? "loader.hungry" : "loader.ready")} />
+            <Stretch key={word + mode} text={mode === "jump" && say !== null ? say : tx(word === "hungry" ? "loader.hungry" : "loader.ready")} />
           </p>
         </div>
       )}

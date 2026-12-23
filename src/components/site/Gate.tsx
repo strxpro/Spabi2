@@ -36,10 +36,11 @@ export default function Gate() {
   };
 
   return (
-    <main className="relative min-h-[100svh] overflow-hidden bg-pink text-ink">
+    <main className="zone zone-red min-h-[100svh] overflow-hidden text-white">
+      <div aria-hidden="true" className="sugo absolute -right-[42vw] -top-[30vw] aspect-square w-[150vw] md:-right-[16vw] md:-top-[16vw] md:w-[76vw]" />
       <PizzaBites src={img("pizza1")} n={n} className="absolute -right-[22vw] -top-[10vw] w-[92vw] max-w-[46rem] md:-right-[6vw]" />
       <div className="wrap relative flex min-h-[100svh] flex-col justify-end pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[64vw] md:pt-24">
-        <h1 className="big max-w-[10ch] text-[clamp(2.7rem,13vw,7rem)] text-red">{tx("gate.title")}</h1>
+        <h1 className="big max-w-[10ch] text-[clamp(2.7rem,13vw,7rem)]">{tx("gate.title")}</h1>
         <p className="mt-4 max-w-[36ch] text-[1.125rem]">{tx("gate.sub")}</p>
         <p className="mt-3 font-bold">
           {info.street}, <a href={tel} className="underline decoration-2 underline-offset-4">{info.phone}</a>
@@ -49,9 +50,9 @@ export default function Gate() {
             <span className="sr-only">{tx("gate.password")}</span>
             <input type="password" autoComplete="current-password" className="field" value={pw} onChange={(e) => { setPw(e.target.value); setBad(false); }} placeholder={tx("gate.password")} />
           </label>
-          <button type="submit" disabled={busy} className="btn bitten">{tx("gate.enter")} <Next /></button>
+          <button type="submit" disabled={busy} className="btn bitten" style={{ "--btn": "#fff", "--btn-ink": "var(--color-red)" } as React.CSSProperties}>{tx("gate.enter")} <Next /></button>
         </form>
-        <p role="alert" className="mt-2 min-h-6 font-bold text-red">{bad ? tx("gate.wrong") : ""}</p>
+        <p role="alert" className="mt-2 min-h-6 font-bold text-pink">{bad ? tx("gate.wrong") : ""}</p>
       </div>
     </main>
   );
