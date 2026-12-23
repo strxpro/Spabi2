@@ -2,6 +2,7 @@
 
 import { useSite } from "@/lib/MenuProvider";
 import type { SectionId } from "@/content/model";
+import Toss from "./Toss";
 
 /**
  * PRZEPŁYW: tło całej strony to jedna podróż bez ostrych krawędzi.
@@ -42,11 +43,13 @@ function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone
   // ostatnia ćwiartka przejścia robi się przezroczysta i wyłania się faktura nowej strefy
   const stops = steps.map((c, i) => `${c} ${Math.round((i / (steps.length - 1)) * 78)}%`);
   return (
-    <div className={`zone zone-${tone}`}>
+    // -1px: przy ułamkach pikseli między strefami nie prześwituje kreska
+    <div className={`zone zone-${tone} ${from ? "-mt-px" : ""}`}>
       {steps.length > 0 && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0" style={{ height: h }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(${stops.join(",")}, transparent)` }} />
           <div className="dust absolute inset-0" />
+          <Toss tone={tone} />
         </div>
       )}
       {to && to !== tone && (
@@ -57,7 +60,7 @@ function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone
   );
 }
 
-export default function Flow(p: Record<SectionId | "top" | "order" | "footer", React.ReactNode>) {
+export default function Flow(p: Record<Exclude<SectionId, "photos"> | "top" | "order" | "footer", React.ReactNode>) {
   const { show, orderingEnabled } = useSite();
   const all: { id: string; tone: Tone; on: boolean; el: React.ReactNode }[] = [
     { id: "top", tone: "night", on: true, el: p.top },

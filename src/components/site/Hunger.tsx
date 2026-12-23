@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSite } from "@/lib/MenuProvider";
 import { useReservation } from "@/lib/ReservationProvider";
-import { firstPrice, plan, type Who } from "@/lib/hunger";
+import { firstPrice } from "@/lib/dietary";
+import { dishPhoto } from "@/lib/dishPhotos";
+import { plan, type Line, type Who } from "@/lib/hunger";
 import { ingredientsText } from "@/lib/ingredients";
 import { itemName } from "@/lib/menuItems";
 import { euroPrice, hasAmount } from "@/lib/currency";
@@ -159,8 +161,8 @@ export default function Hunger() {
                     <>
                       <ul className="mt-4 grid gap-3">
                         {p.lines.map((l) => (
-                          <li key={l.cat + l.item.name} className="grid grid-cols-[1.6rem_1fr_auto] items-baseline gap-x-2 leading-snug">
-                            <span className="font-bold text-red">{l.qty}</span>
+                          <li key={l.cat + l.item.name} className="grid grid-cols-[3.4rem_1fr_auto] items-center gap-x-3 leading-snug">
+                            <Plate line={l} n={p.lines.indexOf(l)} on={show("photos")} />
                             <span className="min-w-0">
                               <span className="font-bold">{itemName(l.item.name, locale, l.cat)}</span>
                               {l.item.ing?.length ? <span className="block text-[0.9rem] opacity-70">{ingredientsText(l.item.ing, locale)}</span> : null}
@@ -169,7 +171,7 @@ export default function Hunger() {
                           </li>
                         ))}
                         {cover > 0 && (
-                          <li className="grid grid-cols-[1.6rem_1fr_auto] items-baseline gap-x-2 text-[0.95rem] opacity-70">
+                          <li className="grid grid-cols-[3.4rem_1fr_auto] items-baseline gap-x-3 text-[0.95rem] opacity-70">
                             <span />
                             <span>{tx("hunger.cover", { n: p.people })}</span>
                             <span className="tabular-nums">{eur(cover)}</span>
@@ -203,5 +205,18 @@ export default function Hunger() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Danie wskakuje na rachunek, z liczbą sztuk przy brzegu talerza. */
+function Plate({ line, n, on }: { line: Line; n: number; on: boolean }) {
+  const f = dishPhoto(line.item, line.cat);
+  const src = f && (f.own || on) ? f.small : null;
+  if (!src) return <span className="text-center font-bold text-red">{line.qty}</span>;
+  return (
+    <span className="relative block h-[3.4rem] w-[3.4rem]">
+      <motion.img src={src} alt="" width={54} height={54} className={`dish-shadow h-full w-full ${f?.own ? "rounded-xl object-cover" : "object-contain"}`} initial={{ scale: 0.3, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 17, delay: 0.3 + n * 0.09 }} />
+      <span className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[0.78rem] font-bold tabular-nums text-white">{line.qty}</span>
+    </span>
   );
 }

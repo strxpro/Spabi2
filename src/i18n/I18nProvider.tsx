@@ -4,11 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import {
   DEFAULT_LOCALE,
   isLocale,
-  localeFromCountry,
   localeFromLanguages,
   localeFromTimezone,
   type Locale,
 } from "./config";
+import { PREVIEW } from "@/lib/supabaseConfig";
 
 type I18nCtx = {
   locale: Locale;
@@ -40,72 +40,25 @@ export function I18nProvider({ initial, children }: { initial?: Locale; children
     }
   }, []);
 
-  // Autowykrywanie języka — pierwsza wskazówka, która da wynik, wygrywa:
-  //   1) zapisany wybór użytkownika (localStorage)
-  //   2) język przeglądarki (navigator.languages)
-  //   3) strefa czasowa (Intl — offline, natychmiast)
-  //   4) geolokalizacja po IP (z timeoutem), na końcu DEFAULT_LOCALE
+  // Język wybrał już serwer (layout.tsx). Tu zostaje tylko wybór zapisany w telefonie,
+  // a w podglądzie bez serwera: język przeglądarki, potem strefa czasowa jako wskazówka kraju.
   useEffect(() => {
-    let cancelled = false;
-
-    const apply = (l: Locale) => {
-      if (!cancelled) {
-        setLocaleState(l);
-        setDetecting(false);
-      }
-    };
-
-    // 1) zapisany wybór ma najwyższy priorytet
+    let next: Locale | null = null;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved && isLocale(saved)) {
-        apply(saved);
-        return;
-      }
+      if (saved && isLocale(saved)) next = saved;
     } catch {
-      /* ignoruj */
+      /* tryb prywatny */
     }
-
-    // 2) JĘZYK PRZEGLĄDARKI — główne kryterium. Gość z włoską przeglądarką
-    //    dostaje włoski, z niemiecką niemiecki itd., bez żadnego klikania.
-    const fromBrowser = localeFromLanguages(
-      navigator.languages?.length ? navigator.languages : [navigator.language]
-    );
-    if (fromBrowser) {
-      apply(fromBrowser);
-      return;
+    if (!next && PREVIEW) {
+      next =
+        localeFromLanguages(navigator.languages?.length ? navigator.languages : [navigator.language]) ??
+        localeFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone) ??
+        DEFAULT_LOCALE;
     }
-
-    // 3) strefa czasowa — natychmiastowa, offline'owa wskazówka kraju
-    // (działa nawet gdy zapytanie geo-IP jest zablokowane przez adblock)
-    try {
-      const fromTz = localeFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-      if (fromTz) {
-        apply(fromTz);
-        return;
-      }
-    } catch {
-      /* starsze przeglądarki — lecimy dalej do geo-IP */
-    }
-
-    // 4) geolokalizacja po IP (z bezpiecznym timeoutem)
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 2500);
-
-    fetch("https://ipapi.co/json/", { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("geo failed"))))
-      .then((data: { country_code?: string }) => {
-        const fromGeo = localeFromCountry(data.country_code);
-        apply(fromGeo ?? DEFAULT_LOCALE);
-      })
-      .catch(() => apply(DEFAULT_LOCALE))
-      .finally(() => window.clearTimeout(timeout));
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      window.clearTimeout(timeout);
-    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next) setLocaleState(next);
+    setDetecting(false);
   }, []);
 
   useEffect(() => {

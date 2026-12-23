@@ -24,7 +24,8 @@ export type Info = {
 export type ButtonAction = "menu" | "contact" | "where" | "call" | "hours" | "hunger" | "order" | "link";
 export type SiteButton = { label: Partial<Record<Locale, string>>; action: ButtonAction; url?: string; on: boolean };
 
-export const SECTIONS = ["story", "hunger", "menu", "where", "contact"] as const;
+/** `photos` to nie sekcja, tylko przełącznik wygenerowanych zdjęć dań (własne zdjęcia z panelu widać zawsze). */
+export const SECTIONS = ["story", "menu", "photos", "hunger", "contact", "where"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export const COLOR_KEYS = ["red", "pink", "basil", "night", "amber"] as const;

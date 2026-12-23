@@ -82,12 +82,15 @@ export default function Hero() {
     { scope: root }
   );
 
-  const flicker = (i: number) => (lights ? `lamp .62s ${0.12 + i * 0.13}s both` : "none");
+  /** Zapalanie, a potem jedna z lamp od czasu do czasu mrugnie. */
+  const flicker = (i: number) => (lights ? `lamp .62s ${0.12 + i * 0.13}s both${i === 1 ? ", tremble 11s 5s infinite" : ""}` : "none");
 
   return (
     <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden text-white">
       <style>{`
         @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
+        @keyframes tremble{0%,91%,94%,96.5%,100%{opacity:1}92%{opacity:.45}95%{opacity:.7}}
+        @keyframes drive{0%{transform:translateX(-60%);opacity:0}4%{opacity:1}25%{opacity:1}30%,100%{transform:translateX(230%);opacity:0}}
         @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
       `}</style>
       <h1 className="sr-only">{tx("hero.h1")}</h1>
@@ -146,6 +149,8 @@ export default function Hero() {
           ))}
         </button>
       </div>
+      {/* co kilkanaście sekund ulicą przejeżdża samochód: światła omiatają werandę */}
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-[9svh] left-0 z-[10] h-[26svh] w-[70vw] mix-blend-screen md:w-[44vw]" style={{ background: "radial-gradient(ellipse 50% 42% at 50% 62%, rgb(255 226 170 / .5), rgb(255 190 110 / .16) 55%, transparent 72%)", opacity: 0, animation: ready ? "drive 15s 7s linear infinite" : "none" }} />
       {/* ulica gaśnie w czerń, na niej leżą przyciski */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[30svh] bg-gradient-to-t from-night via-night/75 to-transparent" />
       <div

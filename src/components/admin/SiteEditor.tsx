@@ -134,6 +134,7 @@ function Switch({ on, label, hint, set }: { on: boolean; label: string; hint: st
 
 const SECTION_LABEL: Record<SectionId, [string, string]> = {
   story: ["Benvenuti", "La descrizione del locale"],
+  photos: ["Foto dei piatti", "Foto indicative create al computer. Le foto vere che carichi tu si vedono sempre"],
   hunger: ["Quanta fame hai?", "Propone cosa ordinare dal menù"],
   menu: ["Menù", "Tutte le categorie e i prezzi"],
   where: ["Dove siamo", "Foto dell'ingresso, mappa, orari"],

@@ -2,7 +2,7 @@
 
 Nowa strona pizzerii Spabi Next (Santa Teresa Gallura). Korzysta z tej samej bazy, bota i panelu co `SpabiNext`, ale tamtego projektu nie zmienia.
 
-Next.js 16, React 19, Tailwind 4, GSAP (ScrollTrigger, MorphSVG), Framer Motion, Lenis.
+Next.js 16, React 19, Tailwind 4, GSAP (ScrollTrigger, MorphSVG), Framer Motion, Lenis, Three.js (tylko pudełko w kontakcie, ładowane dopiero w jego pobliżu).
 
 ## Pomysł: kęs
 
@@ -12,8 +12,23 @@ Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie p
 - **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, nad dachem gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
 - **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w panelu (`site/Header.tsx`)
 - **Tło**: gwiazdy → sos → ciasto → bazylia → ciasto → gwiazdy. `site/Flow.tsx` sam liczy przejście między sąsiednimi sekcjami, także gdy którąś ukryjesz. Faktury leżą w `src/app/tex`
-- **Opis klienta** na jednym ekranie, pięć akapitów przewijanych w bok i kształt, który zmienia się przy każdym (`site/Story.tsx`)
+- **Składniki w locie** w przejściach między kolorami, tam gdzie nie ma tekstu (`site/Toss.tsx`)
+- **Opis klienta** jak relacja w telefonie: pięć ujęć, które same idą dalej, a nad tekstem nakrywa się stół. Przytrzymanie zatrzymuje, palec przesuwa, słowa z podkreśleniem to przyciski (`site/Story.tsx`)
+- **Menu**: pięć talerzy = pięć grup, rozwijana lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz (`site/MenuSection.tsx`, `lib/dietary.ts`)
 - **„Ile masz głodu?"** układa zamówienie z żywego menu (`site/Hunger.tsx`, `lib/hunger.ts`)
+- **Kontakt**: pudełko na pizzę w 3D jest kopertą. Każde pole dokłada kawałki, wiadomość pisze się na wieku, po wysłaniu pudełko się zamyka (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
+
+## Zdjęcia dań
+
+Zdjęcia w `public/img/dish` są **wygenerowane komputerowo** na podstawie składników z karty i tak są podpisane na stronie. Które danie dostaje które zdjęcie, opisuje `src/lib/dishPhotos.ts`.
+
+- Prawdziwe zdjęcie dodane w `/admin` → Menu zawsze zastępuje wygenerowane.
+- Wszystkie wygenerowane wyłącza przełącznik `/admin` → Sito → Foto dei piatti.
+- Rico, Completa, Horse Power, Mascalzone i Bombette mają pusty talerz: z karty nie wynika, jak wyglądają.
+
+## Język
+
+Kolejność: wybór gościa (flaga) → język telefonu → kraj połączenia (nagłówek Vercela `x-vercel-ip-country`) → angielski. Język telefonu jest przed krajem, bo Polak na wakacjach łączy się z Włoch.
 
 Kolejność: hero, opis, menu, głód, kontakt, dojazd, stopka.
 

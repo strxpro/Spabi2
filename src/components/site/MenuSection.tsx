@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { LOCALES } from "@/i18n/config";
 import { ALLERGEN_NAMES, allergenLabel, effectiveAllergens } from "@/lib/allergens";
 import { euroPrice, hasAmount, localPrice } from "@/lib/currency";
+import { activeCount, firstPrice, NO_FILTERS, passes, type Filters } from "@/lib/dietary";
+import { dishPhoto, EMPTY_PLATE, GROUP_PHOTO } from "@/lib/dishPhotos";
 import { ING, ingredientsText } from "@/lib/ingredients";
 import { catFootnote, catTitle } from "@/lib/menuCategories";
 import type { MenuCategory, MenuItem } from "@/lib/menuData";
@@ -14,11 +16,11 @@ import { useSite } from "@/lib/MenuProvider";
 import { useReservation } from "@/lib/ReservationProvider";
 import { Next, Pull } from "./bits";
 import GoodToKnow from "./GoodToKnow";
+import { useStage } from "./Stage";
 
 /**
- * CAŁE MENU, przestawione: 29 kategorii w 5 grupach.
- * Grupa → kategorie jako wielkie słowa → dotknięcie rozciąga słowo i rozwija dania.
- * Szukajka działa po nazwie i składnikach, we wszystkich sześciu językach naraz.
+ * CAŁE MENU: pięć talerzy = pięć grup, pod nimi pasek z rozwijaną listą kategorii, filtrami i szukajką.
+ * Nic się nie przesuwa w bok. Szukajka działa po nazwie i składnikach, we wszystkich sześciu językach naraz.
  */
 
 const GROUPS = ["start", "pizza", "kitchen", "sweet", "drink"] as const;
@@ -34,19 +36,25 @@ export const groupOf = (id: string): Group => {
 };
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l");
+const AVOID = [1, 7, 3, 4, 2, 14, 8, 5, 6, 9, 10, 11, 12, 13];
+const MAX = 20;
 
 export default function MenuSection() {
   const { tx, menu, locale, show } = useSite();
+  const stage = useStage();
   const [group, setGroup] = useState<Group>("pizza");
   const [dir, setDir] = useState(1);
-  const [open, setOpen] = useState<string | null>("pizze-speciali");
-  const [find, setFind] = useState(false);
+  /** Otwartych może być kilka: nic się nie zamyka samo, więc lista nie ucieka spod palca. */
+  const [open, setOpen] = useState<string[]>(["pizze-speciali"]);
+  /** Kategoria, na którą właśnie patrzysz. Jej nazwa stoi na rozwijanej liście. */
+  const [at, setAt] = useState("");
+  const [panel, setPanel] = useState<null | "list" | "filter" | "find">(null);
+  const [f, setF] = useState<Filters>(NO_FILTERS);
   const [q, setQ] = useState("");
   const [stuck, setStuck] = useState(false);
   const sill = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const tabs = useRef<HTMLDivElement>(null);
 
   // pasek dostaje własne tło dopiero, gdy się przyklei
   useEffect(() => {
@@ -57,31 +65,67 @@ export default function MenuSection() {
     return () => io.disconnect();
   }, []);
 
-  // wybrana grupa zawsze w całości widoczna, także na wąskim telefonie
+  // na telefonie flaga w rogu ustępuje miejsca nazwie kategorii
   useEffect(() => {
-    const box = tabs.current;
-    const el = box?.querySelector<HTMLElement>("[aria-selected=true]");
-    if (box && el) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
-  }, [group, find, locale]);
+    document.documentElement.toggleAttribute("data-bar", stuck);
+    if (!stuck) return;
+    let raf = 0;
+    const look = () => {
+      raf = 0;
+      let id = "";
+      for (const el of document.querySelectorAll<HTMLElement>("#menu [data-cat]")) if (el.getBoundingClientRect().top < 170) id = el.dataset.cat!;
+      setAt(id);
+    };
+    const f = () => { raf ||= requestAnimationFrame(look); };
+    f();
+    window.addEventListener("scroll", f, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", f);
+      document.documentElement.removeAttribute("data-bar");
+    };
+  }, [stuck]);
 
   // słowa w opisie („birre artigianali") otwierają od razu właściwą kategorię
   useEffect(() => {
     const h = (e: Event) => {
       const cat = String((e as CustomEvent).detail?.cat ?? "");
       setQ("");
-      setFind(false);
+      setPanel(null);
+      setF(NO_FILTERS);
       if ((GROUPS as readonly string[]).includes(cat)) {
         const g = cat as Group;
         setGroup(g);
-        setOpen(menu.find((c) => groupOf(c.id) === g)?.id ?? null);
+        setOpen(menu.filter((c) => groupOf(c.id) === g).slice(0, 1).map((c) => c.id));
       } else if (menu.some((c) => c.id === cat)) {
         setGroup(groupOf(cat));
-        setOpen(cat);
+        setOpen([cat]);
       }
     };
     window.addEventListener("spabi-menu", h);
     return () => window.removeEventListener("spabi-menu", h);
   }, [menu]);
+
+  // rozwinięty panel zamyka dotknięcie obok i Escape
+  useEffect(() => {
+    if (panel !== "list" && panel !== "filter") return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
+    const out = (e: PointerEvent) => !bar.current?.contains(e.target as Node) && setPanel(null);
+    window.addEventListener("keydown", key);
+    const id = setTimeout(() => window.addEventListener("pointerdown", out), 50);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("pointerdown", out);
+    };
+  }, [panel]);
+
+  // krótsza lista (filtr, szukanie) = wracamy na jej początek, inaczej ekran zostałby gdzieś pod menu
+  useEffect(() => {
+    const y = sill.current?.getBoundingClientRect().top ?? 0;
+    const b = bar.current?.getBoundingClientRect();
+    if (b && y < -4 && b.bottom > 0 && b.top < 200) window.scrollTo({ top: window.scrollY + y + 2, behavior: "instant" });
+  }, [q, f]);
 
   const index = useMemo(
     () =>
@@ -102,91 +146,219 @@ export default function MenuSection() {
         .slice(0, 40)
     : [];
 
+  const on = activeCount(f);
+  /** Menu po filtrach. Dodatki i zamiany to nie dania, więc przy filtrach znikają. */
+  const seen = useMemo(() => {
+    if (!on) return menu;
+    return menu
+      .filter((c) => !/^(aggiunt|sostituz)/.test(c.id))
+      .map((c) => {
+        const items = c.items.filter((it) => passes(c, it, f));
+        return { ...c, items: f.cheap ? [...items].sort((a, b) => (firstPrice(a.price) ?? 999) - (firstPrice(b.price) ?? 999)) : items };
+      })
+      .filter((c) => c.items.length);
+  }, [menu, f, on]);
+  const count = useMemo(() => {
+    const n = Object.fromEntries(GROUPS.map((g) => [g, 0])) as Record<Group, number>;
+    for (const c of seen) n[groupOf(c.id)] += c.items.length;
+    return n;
+  }, [seen]);
+  const total = GROUPS.reduce((s, g) => s + count[g], 0);
+  /** Alergeny, które naprawdę występują w tym menu. */
+  const avoidable = useMemo(() => {
+    const s = new Set<number>();
+    for (const c of menu) for (const it of c.items) for (const a of effectiveAllergens(it.allergens, { name: it.name, ing: it.ing, categoryId: c.id })) s.add(a);
+    return AVOID.filter((n) => s.has(n));
+  }, [menu]);
+
   if (!show("menu")) return null;
-  const cats = menu.filter((c) => groupOf(c.id) === group);
+  const cats = seen.filter((c) => groupOf(c.id) === group);
+  const current = cats.find((c) => c.id === (stuck ? at : "")) ?? cats.find((c) => open.includes(c.id)) ?? cats[0];
 
   const pick = (g: Group) => {
     setDir(GROUPS.indexOf(g) < GROUPS.indexOf(group) ? -1 : 1);
     setGroup(g);
-    setOpen(menu.find((c) => groupOf(c.id) === g)?.id ?? null);
-    // jeśli czytamy środek listy, wróć na jej początek
-    const el = bar.current;
-    if (el && el.getBoundingClientRect().top <= 1) {
-      const y = (el.parentElement?.getBoundingClientRect().top ?? 0) + window.scrollY;
-      window.scrollTo({ top: y });
+    setQ("");
+    if (panel === "find") setPanel(null);
+    setOpen(menu.filter((c) => groupOf(c.id) === g).slice(0, 1).map((c) => c.id));
+  };
+  const goCat = (c: MenuCategory) => {
+    const g = groupOf(c.id);
+    if (g !== group) setDir(GROUPS.indexOf(g) < GROUPS.indexOf(group) ? -1 : 1);
+    setGroup(g);
+    setOpen((o) => (g === group ? [...new Set([...o, c.id])] : [c.id]));
+    setQ("");
+    setPanel(null);
+    setTimeout(() => stage.glide(`#cat-${c.id}`), 90);
+  };
+  const flip = (k: "list" | "filter" | "find") => {
+    setPanel((p) => (p === k ? null : k));
+    if (k === "find") {
+      setQ("");
+      if (panel !== "find") setTimeout(() => input.current?.focus(), 80);
     }
   };
+  const chip = (active: boolean, label: React.ReactNode, fn: () => void, key?: number) => (
+    <button key={key} type="button" aria-pressed={active} onClick={fn} className={`min-h-11 rounded-[0.8rem] px-3.5 text-[0.98rem] font-bold transition-colors duration-200 ${active ? "bg-red text-white" : "bg-ink/[0.07] hover:bg-ink/[0.13]"}`}>
+      {label}
+    </button>
+  );
 
   return (
-    <section id="menu" data-stop className="relative scroll-mt-14 md:scroll-mt-20 text-ink">
+    <section id="menu" data-stop className="relative scroll-mt-14 text-ink md:scroll-mt-20">
       <div className="wrap pt-[clamp(1.5rem,4vw,3.5rem)]">
         <Pull size="clamp(4rem, 24vw, 15rem)" text={tx("menu.title")} className="text-red" from={50} to={110} />
+
+        {/* pięć talerzy: wszystkie grupy widać naraz, bez przesuwania */}
+        <div role="tablist" aria-label={tx("menu.choose")} className="mt-7 grid grid-cols-5 gap-1 md:mt-10 md:max-w-4xl md:gap-6">
+          {GROUPS.map((g) => {
+            const act = g === group && !words.length;
+            return (
+              <button key={g} type="button" role="tab" aria-selected={act} onClick={() => pick(g)} className={`group/plate relative flex flex-col items-center gap-2 pb-2.5 transition-opacity duration-300 ${on && !count[g] ? "opacity-30" : ""}`}>
+                <motion.span className="block w-full max-w-[9.5rem]" initial={false} animate={{ scale: act ? 1.08 : 0.84, rotate: g === "drink" || g === "kitchen" ? 0 : act ? 0 : -50 }} whileTap={{ scale: 0.76 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`${GROUP_PHOTO[g]}-s.webp`} srcSet={`${GROUP_PHOTO[g]}-s.webp 176w, ${GROUP_PHOTO[g]}.webp 480w`} sizes="(min-width: 768px) 152px, 18vw" alt="" width={176} height={176} className="dish-shadow w-full transition-transform duration-500 group-hover/plate:-translate-y-1" />
+                </motion.span>
+                <span className={`relative text-center text-[clamp(0.8rem,3.5vw,1.1rem)] font-bold leading-tight transition-colors ${act ? "text-red" : ""}`}>
+                  {tx(`menu.g.${g}`)}
+                  {on > 0 && <span className="ml-1 font-semibold tabular-nums opacity-60">{count[g]}</span>}
+                  {act && <motion.span layoutId="plate-on" className="absolute inset-x-0 -bottom-2.5 mx-auto block h-1 w-8 rounded-full bg-red" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-4 md:mt-6">
         <div ref={sill} aria-hidden="true" className="h-px" />
-        <div ref={bar} className={`sticky top-0 z-20 transition-shadow duration-300 ${stuck ? "dough shadow-[0_12px_24px_-18px_rgb(33_9_11/0.5)]" : ""}`}>
-          <div className="wrap flex h-[4.4rem] items-center gap-2 !pr-[clamp(4.6rem,9vw,8rem)]">
-            <button
-              type="button"
-              aria-label={tx("menu.search")}
-              aria-expanded={find}
-              onClick={() => {
-                setFind((v) => !v);
-                setQ("");
-                if (!find) setTimeout(() => input.current?.focus(), 80);
-              }}
-              className="grid h-11 w-11 flex-none place-items-center rounded-[0.8rem] bg-ink text-white"
-            >
-              {/* lupa → krzyżyk */}
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-                <motion.path animate={{ d: find ? "M6 6 L18 18" : "M16 16 L21 21" }} initial={false} transition={{ type: "spring", stiffness: 300, damping: 24 }} />
-                <motion.circle cx="10.5" cy="10.5" initial={false} animate={{ r: find ? 0 : 7, opacity: find ? 0 : 1 }} />
-                <motion.path d="M18 6 L6 18" initial={false} animate={{ pathLength: find ? 1 : 0, opacity: find ? 1 : 0 }} />
-              </svg>
-            </button>
-            <AnimatePresence mode="wait" initial={false}>
-              {find ? (
-                <motion.div key="find" className="min-w-0 flex-1" initial={{ opacity: 0, scaleX: 0.4 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0 }} style={{ originX: 0 }} transition={{ duration: 0.25 }}>
+        <div ref={bar} className={`sticky top-0 z-20 transition-shadow duration-300 ${stuck || panel ? "dough" : ""} ${stuck || panel ? "shadow-[0_12px_24px_-18px_rgb(33_9_11/0.5)]" : ""}`}>
+          <div className={`wrap flex h-[4.4rem] items-center gap-2 transition-[padding] duration-300 ${stuck ? "!pr-[5.2rem] md:!pr-[clamp(6.4rem,11vw,9.5rem)]" : ""}`}>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {panel === "find" ? (
+                <motion.div key="find" className="min-w-0 flex-1 md:max-w-sm" initial={{ opacity: 0, scaleX: 0.4 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} style={{ originX: 1 }} transition={{ duration: 0.25 }}>
                   <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} type="search" enterKeyHint="search" placeholder={tx("menu.search")} aria-label={tx("menu.search")} className="field" />
                 </motion.div>
               ) : (
-                <motion.div ref={tabs} key="tabs" role="tablist" className="noscroll relative flex min-w-0 flex-1 gap-1 overflow-x-auto pr-6 [mask-image:linear-gradient(90deg,#000_calc(100%-1.8rem),#0000)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  {GROUPS.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      role="tab"
-                      aria-selected={g === group}
-                      onClick={() => pick(g)}
-                      className={`relative h-11 flex-none rounded-[0.8rem] px-4 text-[1rem] font-bold transition-colors ${g === group ? "text-white" : "hover:text-red"}`}
-                    >
-                      {g === group && <motion.span layoutId="group-on" className="absolute inset-0 rounded-[0.8rem] bg-red" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                      <span className="relative whitespace-nowrap">{tx(`menu.g.${g}`)}</span>
-                    </button>
-                  ))}
-                </motion.div>
+                <motion.button
+                  key="list"
+                  type="button"
+                  aria-expanded={panel === "list"}
+                  onClick={() => flip("list")}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[0.9rem] bg-ink px-4 text-left font-bold text-white md:max-w-sm"
+                >
+                  <span className="min-w-0 flex-1 truncate">{current ? catTitle(current.id, locale, current.title) : tx(`menu.g.${group}`)}</span>
+                  <Next className={`!h-3.5 !w-4 transition-transform duration-500 ${panel === "list" ? "-rotate-90" : "rotate-90"}`} />
+                </motion.button>
               )}
             </AnimatePresence>
+            <button type="button" aria-label={tx("menu.filter")} aria-expanded={panel === "filter"} onClick={() => flip("filter")} className={`relative grid h-12 w-12 flex-none place-items-center rounded-[0.9rem] transition-colors ${on || panel === "filter" ? "bg-red text-white" : "bg-ink/[0.08]"}`}>
+              {/* suwaki, które same się przestawiają, gdy filtr działa */}
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" opacity=".45" />
+                {[7, 12, 17].map((y, i) => (
+                  <motion.circle key={y} cy={y} r="2.3" fill="currentColor" stroke="none" initial={false} animate={{ cx: on || panel === "filter" ? [16, 8, 13][i] : [9, 15, 7][i] }} transition={{ type: "spring", stiffness: 300, damping: 18, delay: i * 0.04 }} />
+                ))}
+              </svg>
+              {on > 0 && <motion.span key={on} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[0.72rem] font-bold text-white">{on}</motion.span>}
+            </button>
+            <button type="button" aria-label={tx("menu.search")} aria-expanded={panel === "find"} onClick={() => flip("find")} className="grid h-12 w-12 flex-none place-items-center rounded-[0.9rem] bg-ink/[0.08]">
+              {/* lupa → krzyżyk */}
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                <motion.path animate={{ d: panel === "find" ? "M6 6 L18 18" : "M16 16 L21 21" }} initial={false} transition={{ type: "spring", stiffness: 300, damping: 24 }} />
+                <motion.circle cx="10.5" cy="10.5" initial={false} animate={{ r: panel === "find" ? 0 : 7, opacity: panel === "find" ? 0 : 1 }} />
+                <motion.path d="M18 6 L6 18" initial={false} animate={{ pathLength: panel === "find" ? 1 : 0, opacity: panel === "find" ? 1 : 0 }} />
+              </svg>
+            </button>
           </div>
+
+          <AnimatePresence>
+            {(panel === "list" || panel === "filter") && (
+              <motion.div
+                key={panel}
+                data-lenis-prevent=""
+                initial={{ clipPath: "inset(0 0 100% 0)" }}
+                animate={{ clipPath: "inset(0 0 -4% 0)", transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }}
+                exit={{ clipPath: "inset(0 0 100% 0)", transition: { duration: 0.2 } }}
+                className="dough absolute inset-x-0 top-full max-h-[calc(100svh-6rem)] overflow-y-auto overscroll-contain shadow-[0_30px_40px_-24px_rgb(33_9_11/0.45)]"
+              >
+                {panel === "list" ? (
+                  <div className="wrap grid gap-x-8 gap-y-6 pb-8 pt-3 sm:grid-cols-2 lg:grid-cols-5">
+                    {GROUPS.map((g, i) => (
+                      <motion.div key={g} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+                        <p className="flex items-center gap-2.5 text-red">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`${GROUP_PHOTO[g]}-s.webp`} alt="" width={44} height={44} className="h-11 w-11 object-contain" />
+                          <span className="big text-[1.5rem]">{tx(`menu.g.${g}`)}</span>
+                        </p>
+                        <ul className="mt-1.5">
+                          {seen.filter((c) => groupOf(c.id) === g).map((c) => (
+                            <li key={c.id}>
+                              <button type="button" onClick={() => goCat(c)} aria-current={c === current ? "true" : undefined} className={`flex min-h-10 w-full items-baseline justify-between gap-3 border-b border-ink/10 py-2 text-left text-[1.05rem] font-semibold leading-snug hover:text-red ${c === current ? "text-red" : ""}`}>
+                                {catTitle(c.id, locale, c.title)}
+                                <span className="text-[0.85rem] tabular-nums opacity-50">{c.items.length}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </motion.div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="wrap pb-6 pt-3"><div className="max-w-3xl">
+                    <p className="big text-[1.7rem] text-red">{tx("menu.filter")}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {chip(f.noMeat, tx("menu.f.noMeat"), () => setF({ ...f, noMeat: !f.noMeat }))}
+                      {chip(f.noFish, tx("menu.f.noFish"), () => setF({ ...f, noFish: !f.noFish }))}
+                      {chip(f.hot, tx("menu.f.hot"), () => setF({ ...f, hot: !f.hot }))}
+                      {chip(f.cheap, tx("menu.f.cheap"), () => setF({ ...f, cheap: !f.cheap }))}
+                    </div>
+                    <label className="mt-5 block">
+                      <span className="font-bold">{f.max ? tx("menu.f.max", { p: `€ ${f.max}` }) : tx("menu.f.any")}</span>
+                      <input type="range" min={3} max={MAX + 1} step={1} value={f.max || MAX + 1} onChange={(e) => { const v = Number(e.target.value); setF({ ...f, max: v > MAX ? 0 : v }); }} className="price-range mt-1" style={{ "--p": `${(((f.max || MAX + 1) - 3) / (MAX - 2)) * 100}%` } as React.CSSProperties} />
+                    </label>
+                    <p className="mt-4 font-bold">{tx("menu.f.avoid")}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {avoidable.map((n) => chip(f.avoid.includes(n), <>{ALLERGEN_NAMES[n][locale]} <span className="font-semibold opacity-60">{n}</span></>, () => setF({ ...f, avoid: f.avoid.includes(n) ? f.avoid.filter((x) => x !== n) : [...f.avoid, n] }), n))}
+                    </div>
+                    {f.avoid.length > 0 && <p className="mt-3 max-w-[60ch] text-[0.95rem]">{tx("menu.f.note")}</p>}
+                    <div className="dough sticky bottom-0 mt-4 flex gap-2.5 py-3">
+                      <button type="button" className="btn bitten flex-[2]" onClick={() => { setPanel(null); if (!count[group]) { const g = GROUPS.find((x) => count[x]); if (g) pick(g); } }}>{tx("menu.f.show", { n: total })} <Next /></button>
+                      <button type="button" disabled={!on} className="btn bitten flex-1" style={{ "--btn": "var(--color-ink)" } as React.CSSProperties} onClick={() => setF(NO_FILTERS)}>{tx("menu.f.clear")}</button>
+                    </div>
+                  </div></div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        <div className="wrap min-h-[70svh] pb-[10vh] pt-4">
+        <div className="wrap min-h-[70svh] pb-[8vh] pt-3">
           {words.length ? (
             <div aria-live="polite">
               {hits.length === 0 && <p className="py-10 text-[1.125rem]">{tx("menu.none")}</p>}
-              <ul className="grid gap-x-16 lg:grid-cols-2">
+              <ul className="grid items-start gap-x-16 lg:grid-cols-2">
                 {hits.map(({ c, it }) => (
                   <Dish key={c.id + it.name} cat={c} it={it} hint={catTitle(c.id, locale, c.title)} />
                 ))}
               </ul>
             </div>
           ) : (
-            // nowa grupa wjeżdża z tej strony, po której leży jej przycisk
-            <div key={group} className="come" style={{ "--d": dir } as React.CSSProperties}>
-              {cats.map((c, n) => <Category key={c.id} cat={c} demo={n === 0} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
+            // nowa grupa wjeżdża z tej strony, po której leży jej talerz
+            <div key={group + (on ? "f" : "")} className="come" style={{ "--d": dir } as React.CSSProperties}>
+              {on > 0 && cats.length === 0 && (
+                <div className="py-10">
+                  <p className="max-w-[40ch] text-[1.125rem]">{tx("hunger.empty")}</p>
+                  <button type="button" className="btn bitten mt-5" onClick={() => setF(NO_FILTERS)}>{tx("menu.f.clear")}</button>
+                </div>
+              )}
+              {cats.map((c, n) => <Category key={c.id} cat={c} demo={n === 0} open={on > 0 || open.includes(c.id)} toggle={() => (on > 0 ? undefined : setOpen((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id])))} />)}
             </div>
           )}
+          {show("photos") && <p className="mt-8 max-w-[62ch] text-[0.95rem] opacity-70">{tx("menu.photoNote")}</p>}
         </div>
       </div>
       <GoodToKnow />
@@ -195,16 +367,25 @@ export default function MenuSection() {
 }
 
 function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolean; toggle: () => void; demo?: boolean }) {
-  const { locale } = useSite();
+  const { locale, show } = useSite();
   const foot = catFootnote(cat.id, locale, cat.footnote);
+  const half = Math.ceil(cat.items.length / 2);
+  const peek = show("photos") ? [...new Set(cat.items.map((it) => dishPhoto(it, cat.id)?.small).filter(Boolean))].slice(0, 3) : [];
   return (
-    <div id={`cat-${cat.id}`} className="scroll-mt-20 border-b-2 border-ink/10 last:border-0">
+    <div id={`cat-${cat.id}`} data-cat={cat.id} className="scroll-mt-[4.6rem] border-b-2 border-ink/10 last:border-0">
       <h3>
-        <button type="button" aria-expanded={open} onClick={toggle} className="group flex w-full items-center justify-between gap-4 py-5 text-left md:py-6">
+        <button type="button" aria-expanded={open} onClick={toggle} className="group flex w-full items-center justify-between gap-3 py-4 text-left md:py-5">
           <span
-            className={`big pull text-[clamp(1.75rem,8vw,3.6rem)] transition-[font-stretch,color] duration-500 ${open ? "text-red [font-stretch:92%]" : "[font-stretch:66%] group-hover:[font-stretch:80%]"}`}
+            className={`big pull min-w-0 flex-1 text-[clamp(1.65rem,7.4vw,3.4rem)] transition-[font-stretch,color] duration-500 ${open ? "text-red [font-stretch:92%]" : "[font-stretch:66%] group-hover:[font-stretch:80%]"}`}
           >
             {catTitle(cat.id, locale, cat.title)}
+          </span>
+          {/* zamknięta kategoria zdradza, co ma w środku; przy otwarciu talerze zjeżdżają do listy */}
+          <span aria-hidden="true" className="flex flex-none">
+            {peek.map((src, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={src} src={src} alt="" loading="lazy" width={56} height={56} className={`dish-shadow -ml-5 h-12 w-12 object-contain first:ml-0 md:h-16 md:w-16 ${i === 2 ? "hidden sm:block" : ""}`} style={{ transition: `transform .5s ${i * 0.05}s var(--ease-out-expo), opacity .3s ${i * 0.05}s`, transform: open ? "translateY(46px) scale(.5) rotate(50deg)" : "none", opacity: open ? 0 : 1 }} />
+            ))}
           </span>
           <Next className={`!h-5 !w-6 transition-transform duration-500 ${open ? "rotate-90 text-red" : ""}`} />
         </button>
@@ -212,11 +393,14 @@ function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolea
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
-            <ul className="grid gap-x-16 pb-6 lg:grid-cols-2">
-              {cat.items.map((it, n) => (
-                <Dish key={it.name} cat={cat} it={it} n={n} demo={demo && n === 0} />
+            {/* dwie osobne kolumny: rozwinięte danie nie robi dziury w sąsiedniej */}
+            <div className="grid gap-x-16 pb-6 lg:grid-cols-2">
+              {[cat.items.slice(0, half), cat.items.slice(half)].map((part, k) => (
+                <ul key={k} className={k ? "max-lg:border-t max-lg:border-ink/10 empty:hidden" : ""}>
+                  {part.map((it, n) => <Dish key={it.name} cat={cat} it={it} n={n} demo={demo && !k && n === 0} />)}
+                </ul>
               ))}
-            </ul>
+            </div>
             {foot && <p className="max-w-[70ch] pb-8 text-[0.95rem] opacity-70">{foot}</p>}
           </motion.div>
         )}
@@ -229,7 +413,7 @@ function Category({ cat, open, toggle, demo }: { cat: MenuCategory; open: boolea
 let shown = false;
 
 function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem; hint?: string; n?: number; demo?: boolean }) {
-  const { tx, locale, orderingEnabled } = useSite();
+  const { tx, locale, orderingEnabled, show } = useSite();
   const { add, inc, dec, qtyOf } = useReservation();
   const [more, setMore] = useState(false);
   const row = useRef<HTMLLIElement>(null);
@@ -251,36 +435,53 @@ function Dish({ cat, it, hint, n = 0, demo }: { cat: MenuCategory; it: MenuItem;
   const canOrder = orderingEnabled && hasAmount(it.price);
   const desc = ingredientsText(it.ing, locale);
   const note = it.note ? noteText(it.note, locale) : "";
+  const name = itemName(it.name, locale, cat.id);
+  const found = dishPhoto(it, cat.id);
+  const photo = found && (found.own || show("photos")) ? found : null;
+  // brakujące zdjęcie = pusty talerz, ale tylko tam, gdzie inne dania je mają
+  const plate = !photo && show("photos") && !/^(aggiunt|sostituz)/.test(cat.id);
 
   return (
-    <li ref={row} className="rise border-t border-ink/10 first:border-0 lg:[&:nth-child(2)]:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
-      <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-5 py-4 text-left">
-        <span className="min-w-0">
-          <span className="pull font-display text-[1.22rem] font-bold leading-tight [font-stretch:84%] group-hover:text-red group-hover:[font-stretch:98%] group-aria-expanded:text-red group-aria-expanded:[font-stretch:98%]">
-            {itemName(it.name, locale, cat.id)}
+    <li ref={row} className="rise border-t border-ink/10 first:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
+      <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className={`group grid w-full items-center gap-x-4 py-3 text-left ${photo || plate ? "grid-cols-[4.9rem_1fr_auto]" : "grid-cols-[1fr_auto]"}`}>
+        {(photo || plate) && (
+          <span className="relative block h-[4.9rem] w-[4.9rem]" style={{ transition: "transform .5s var(--ease-out-expo), opacity .25s", transform: more && photo ? "translateY(26px) scale(1.25)" : "none", opacity: more && photo ? 0 : 1 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo?.small ?? EMPTY_PLATE} alt="" loading="lazy" width={78} height={78} className={`dish-shadow h-full w-full transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${photo?.own ? "rounded-[1rem] object-cover" : "object-contain"} ${/^(pizz|calz)/.test(cat.id) ? "group-hover:rotate-[60deg]" : "group-hover:scale-110"} ${plate ? "opacity-45" : ""}`} />
+          </span>
+        )}
+        <span className="min-w-0 self-center">
+          <span className="pull font-display text-[1.2rem] font-bold leading-tight [font-stretch:84%] group-hover:text-red group-hover:[font-stretch:98%] group-aria-expanded:text-red group-aria-expanded:[font-stretch:98%]">
+            {name}
           </span>
           {all.length > 0 && <span className="ml-2 whitespace-nowrap align-super text-[0.72rem] font-semibold tracking-wide opacity-60">{all.map(allergenLabel).join(" ")}</span>}
           {(desc || note || hint) && (
-            <span className="mt-1 block max-w-[52ch] text-[1rem] leading-snug opacity-75">
+            <span className="mt-1 block max-w-[52ch] text-[0.98rem] leading-snug opacity-75">
               {[desc, note].filter(Boolean).join(", ")}
               {hint && <span className="block text-red opacity-100">{hint}</span>}
             </span>
           )}
         </span>
         {it.price && (
-          <span className="text-right tabular-nums">
-            <span className="block whitespace-nowrap text-[1.1rem] font-bold">{euroPrice(it.price)}</span>
+          <span className="self-start pt-3 text-right tabular-nums">
+            <span className="block whitespace-nowrap text-[1.08rem] font-bold">{euroPrice(it.price)}</span>
             {alt && <span className="block text-[0.85rem] opacity-60">{alt}</span>}
           </span>
         )}
       </button>
       <AnimatePresence initial={false}>
         {(more || qty > 0) && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
-            <div className="flex flex-wrap items-center gap-4 pb-5">
-              {more && it.photo && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.photo} alt={itemName(it.name, locale, cat.id)} loading="lazy" className="aspect-[4/3] w-full max-w-sm rounded-[1.2rem] object-cover" />
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pb-6 pt-1">
+              {more && photo && (
+                <figure className="w-full max-w-[17.5rem]">
+                  {/* talerz ląduje na stole: z miniatury do pełnego rozmiaru, z obrotem */}
+                  <motion.div initial={{ scale: 0.28, x: -90, y: -70, rotate: -70 }} animate={{ scale: 1, x: 0, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 190, damping: 20 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.src} alt={name} width={480} height={480} className={`dish-shadow w-full ${photo.own ? "aspect-[4/3] rounded-[1.2rem] object-cover" : ""}`} />
+                  </motion.div>
+                  {!photo.own && <figcaption className="mt-1.5 text-center text-[0.82rem] opacity-60">{tx("menu.photo")}</figcaption>}
+                </figure>
               )}
               {more && (
                 <p className="min-w-[14rem] flex-1 text-[0.95rem]">

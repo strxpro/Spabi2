@@ -1,4 +1,5 @@
 import { effectiveAllergens } from "./allergens";
+import { DRINK, firstPrice, isMeat } from "./dietary";
 import type { MenuCategory, MenuItem } from "./menuData";
 
 /**
@@ -11,23 +12,14 @@ export type Plan = { lines: Line[]; people: number; sum: number };
 
 export const PEOPLE: Record<Who, number> = { solo: 1, pair: 2, family: 4 };
 
-const MEAT =
-  /prosciutto|salsicc|wurstel|pancetta|bacon|speck|cavallo|hamburger|cotoletta|pollo|carne|ragu|salumi|nduja|manzo|maiale|capocollo|entrecote|costata|picanha|diaframma|scottona|parasangue|ascolana|lasagna|nuggets|suppl|completa|sentimento|cinghiale|taglierino|horse|burger|\bpig\b|milano|\btris\b|\brico\b/i;
-const DRINK = /^(aperitivi|bevande|birre|vini|bollicine|caffetteria|amari)/;
 const KIDS = /margherita|patatosa|gormiti|cotoletta di pollo|nuggets/i;
-
-/** Pierwsza kwota z zapisu ceny: „5,00 / 25,00" (kieliszek / butelka) → 5. */
-export const firstPrice = (p?: string) => {
-  const m = p?.match(/\d+(?:[.,]\d{1,2})?/);
-  return m ? parseFloat(m[0].replace(",", ".")) : null;
-};
 
 export function plan(menu: MenuCategory[], level: number, who: Who, f: { noMeat: boolean; noMilk: boolean }, seed: number): Plan {
   const n = PEOPLE[who];
   const ok = (cat: MenuCategory, it: MenuItem) => {
     if (firstPrice(it.price) === null) return false;
     if (DRINK.test(cat.id)) return true;
-    if (f.noMeat && (MEAT.test(it.name) || (it.ing ?? []).some((t) => MEAT.test(t)) || /^carni/.test(cat.id))) return false;
+    if (f.noMeat && isMeat(cat, it)) return false;
     if (f.noMilk) {
       // bez podanych alergenów nie zgadujemy: takie danie odpada
       if (!it.allergens?.length) return false;

@@ -20,14 +20,16 @@ export const LOCALE_META: Record<Locale, { native: string; label: string }> = {
   de: { native: "Deutsch", label: "DE" },
 };
 
+/** Kraj, którego flaga oznacza język. */
+export const LOCALE_FLAG: Record<Locale, string> = { it: "IT", pl: "PL", en: "GB", es: "ES", fr: "FR", de: "DE" };
+
 export const isLocale = (v: string): v is Locale => (LOCALES as readonly string[]).includes(v);
 
 // ============================================================
-// AUTOWYKRYWANIE JĘZYKA — trzy niezależne wskazówki, w tej kolejności
-// używa ich I18nProvider (po zapisanym wyborze użytkownika):
-//   1. język przeglądarki  (navigator.languages)  — najpewniejszy
-//   2. strefa czasowa      (Intl)                 — offline, natychmiast
-//   3. kraj z geolokalizacji po IP                — gdy 1 i 2 nic nie dały
+// AUTOWYKRYWANIE JĘZYKA (po zapisanym wyborze gościa):
+//   1. język telefonu/przeglądarki (accept-language)
+//   2. kraj, z którego gość się łączy (nagłówek x-vercel-ip-country)
+//   3. w podglądzie bez serwera: strefa czasowa
 // ============================================================
 
 /** Mapowanie kodu kraju (ISO-3166) -> język, dla geolokalizacji po IP. */

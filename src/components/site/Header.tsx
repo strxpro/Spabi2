@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { LOCALES, LOCALE_META, type Locale } from "@/i18n/config";
+import CountryFlag from "@/components/CountryFlag";
+import { LOCALES, LOCALE_FLAG, LOCALE_META, type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useSite } from "@/lib/MenuProvider";
 import type { SiteButton } from "@/content/model";
@@ -146,7 +147,7 @@ export default function Header() {
                   </motion.li>
                 ))}
               </ul>
-              <div role="group" aria-label={tx("nav.lang")} className="flex flex-none justify-between gap-1 border-t border-white/20 pt-4">
+              <div role="group" aria-label={tx("nav.lang")} className="flex flex-none justify-between gap-1 border-t border-white/20 pt-3.5">
                 {LOCALES.map((l: Locale) => (
                   <button
                     key={l}
@@ -156,10 +157,12 @@ export default function Header() {
                     aria-label={LOCALE_META[l].native}
                     aria-pressed={l === locale}
                     onClick={() => setLocale(l)}
-                    className={`relative grid h-11 min-w-11 flex-1 place-items-center rounded-[0.8rem] text-[1rem] font-bold ${l === locale ? "text-ink" : "hover:text-pink"}`}
+                    className="group relative grid h-16 flex-1 place-items-center"
                   >
-                    {l === locale && <motion.span layoutId="lang-on" className="absolute inset-0 rounded-[0.8rem] bg-pink" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                    <span className="relative">{LOCALE_META[l].label}</span>
+                    {l === locale && <motion.span layoutId="lang-on" className="absolute bottom-0 h-1 w-7 rounded-full bg-pink" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                    <span className={`flag block transition-transform duration-300 group-hover:-translate-y-1 ${l === locale ? "flag-on scale-110" : "opacity-80 group-hover:opacity-100"}`}>
+                      <CountryFlag iso={LOCALE_FLAG[l]} className="block h-[1.65rem] w-auto" />
+                    </span>
                   </button>
                 ))}
               </div>
@@ -213,7 +216,13 @@ export default function Header() {
           className={`pointer-events-auto relative flex h-11 items-center gap-2.5 rounded-[0.85rem] px-3.5 font-bold text-white transition-[background-color,opacity,transform] duration-500 ${mode === "menu" ? "bg-ink" : "bg-white/15 backdrop-blur-md"}`}
           style={{ opacity: stage.ready ? 1 : 0, transform: stage.ready ? "none" : "translateY(-60px)" }}
         >
-          {!open && <span className="text-[0.95rem]" aria-hidden="true">{LOCALE_META[locale].label}</span>}
+          <AnimatePresence initial={false} mode="popLayout">
+            {!open && (
+              <motion.span key={locale} aria-hidden="true" initial={{ rotateY: -90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="corner-flag flag block">
+                <CountryFlag iso={LOCALE_FLAG[locale]} className="block h-[1.15rem] w-auto" />
+              </motion.span>
+            )}
+          </AnimatePresence>
           {/* dwie kreski → krzyżyk */}
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
             <motion.path initial={false} animate={{ d: open ? "M6 6 L18 18" : "M4 8.5 L20 8.5" }} transition={{ type: "spring", stiffness: 320, damping: 24 }} />

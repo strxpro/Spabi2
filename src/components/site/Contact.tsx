@@ -10,10 +10,13 @@ import { PREVIEW } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabase";
 import DialSelect, { DIAL_COUNTRIES, type DialCountry } from "../DialSelect";
 import { Next, Pull } from "./bits";
+import type { BoxMode, BoxState } from "./box3d";
+import PizzaBox from "./PizzaBox";
 
 /**
  * KONTAKT: ten sam obieg co dotąd (/api/contact → tłumaczenie na włoski, zapis w panelu,
- * e-mail i Telegram). Zakładka stolika pojawia się, gdy rezerwacje są włączone w panelu albo przez bota.
+ * e-mail i Telegram). Kopertą jest pudełko na pizzę w 3D: rośnie w nim pizza, na wieku pisze się wiadomość,
+ * a po wysłaniu wieko się zamyka. To tylko obraz: formularz działa też bez niego. Zakładka stolika pojawia się, gdy rezerwacje są włączone w panelu albo przez bota.
  */
 
 const ISO: Record<Locale, string> = { it: "IT", pl: "PL", en: "GB", es: "ES", fr: "FR", de: "DE" };
@@ -35,18 +38,28 @@ export default function Contact() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Kind | null>(null);
   const [err, setErr] = useState("");
-  const ok = useRef<HTMLDivElement>(null);
+  const [demo, setDemo] = useState(false);
+  const stageBox = useRef<HTMLDivElement>(null);
 
-  // formularz się zwija, więc potwierdzenie samo przyjeżdża na środek ekranu
-  useEffect(() => {
-    if (!sent) return;
-    const id = setTimeout(() => smoothScrollTo(ok.current, { block: "center" }), 260);
-    return () => clearTimeout(id);
-  }, [sent]);
+  // co widać w pudełku: 2 kawałki na start i po 2 za imię, numer i wiadomość (albo dzień i godzinę)
+  const digits = phone.replace(/\D/g, "").length;
+  const mode3d: BoxMode = busy ? "sending" : sent ? "sent" : err ? "error" : "open";
+  const box = useMemo<BoxState>(() => {
+    const when = mode === "table" && day ? `${new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`))}${time ? `, ${time}` : ""}` : "";
+    const third = mode === "table" ? Boolean(day && time) : Boolean(body.trim());
+    return {
+      slices: 2 + 2 * (Number(Boolean(name.trim())) + Number(digits >= 5) + Number(third)),
+      mode: mode3d,
+      name: name.trim(),
+      line: mode === "table" ? [`${tx("contact.tabTable")}: ${people}`, when].filter(Boolean).join("\n") : "",
+      body: body.trim(),
+      hint: tx("contact.body"),
+    };
+  }, [name, digits, body, mode, day, time, people, mode3d, locale, tx]);
 
   // „Prenota" z ekranu otwarcia otwiera od razu właściwą zakładkę
   useEffect(() => {
-    const h = () => { setSent(null); setKind("table"); };
+    const h = () => { setSent(null); setErr(""); setKind("table"); };
     window.addEventListener("spabi-table", h);
     return () => window.removeEventListener("spabi-table", h);
   }, []);
@@ -68,11 +81,22 @@ export default function Contact() {
     if (mode === "table" && !(day && time)) return setErr(tx("contact.needWhen"));
     setBusy(true);
     setErr("");
+    (document.activeElement as HTMLElement | null)?.blur();
+    // na telefonie pudełko jest wyżej niż przycisk: podjeżdżamy, żeby było widać, jak się zamyka
+    const seat = stageBox.current?.getBoundingClientRect();
+    if (seat && (seat.top < 40 || seat.bottom > window.innerHeight)) smoothScrollTo(stageBox.current, { block: "center" });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shut = new Promise((done) => setTimeout(done, calm ? 0 : 1150));
     const full = `${dial.dial} ${num}`;
     const when = mode === "table" ? `${day} ${time}` : "";
     const text = body.trim() || (mode === "table" ? "—" : "");
     try {
-      if (PREVIEW) return setErr("Anteprima: da qui i messaggi non partono."); // podgląd nie ma serwera
+      if (PREVIEW) {
+        // podgląd nie ma serwera: pokazuje sam ruch i mówi o tym wprost
+        await shut;
+        setDemo(true);
+        return setSent(mode);
+      }
       const r = await fetch("/api/contact", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -88,6 +112,7 @@ export default function Contact() {
         });
         if (error) throw error;
       }
+      await shut;
       setSent(mode);
     } catch {
       setErr(tx("contact.error", { p: info.phone }));
@@ -100,26 +125,30 @@ export default function Contact() {
 
   return (
     <section id="contatti" data-stop className="relative scroll-mt-14 md:scroll-mt-20 text-ink">
-      <div className="wrap grid gap-x-[7vw] gap-y-10 pb-[clamp(3rem,7vw,6rem)] pt-[clamp(1.5rem,4vw,3.5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <Pull size="clamp(3rem, 14vw, 8rem)" text={tx("contact.title")} className="lg:col-span-2 max-w-[8ch] text-red" to={92} />
-        <div>
-          <p className="max-w-[36ch] text-[1.125rem]">{tx("contact.sub")}</p>
-          <p className="mt-6 grid gap-1 text-[1.125rem] font-bold">
+      <div className="wrap grid gap-x-[7vw] gap-y-6 pb-[clamp(3rem,7vw,6rem)] pt-[clamp(1.5rem,4vw,3.5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="lg:self-start">
+          <Pull size="var(--ct)" text={tx("contact.title")} className="max-w-[9ch] text-red [--ct:clamp(3rem,14vw,8rem)] lg:[--ct:clamp(3.2rem,6vw,6rem)]" to={92} />
+          <p className="mt-5 max-w-[36ch] text-[1.125rem]">{tx("contact.sub")}</p>
+          <p className="mt-4 flex flex-wrap gap-x-7 gap-y-1 text-[1.125rem] font-bold">
             <a href={tel} className="w-fit underline decoration-2 underline-offset-4 hover:text-red">{info.phone}</a>
             {info.email && <a href={`mailto:${info.email}`} className="w-fit underline decoration-2 underline-offset-4 hover:text-red">{info.email}</a>}
           </p>
+          <div ref={stageBox}>
+            <PizzaBox state={box} className="mx-auto mt-3 aspect-[1/0.94] max-h-[60svh] w-full max-w-[32rem] lg:mx-0" />
+          </div>
         </div>
 
         <AnimatePresence mode="wait" initial={false}>
           {sent ? (
-            <motion.div ref={ok} key="ok" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} role="status" className="self-center">
+            <motion.div key="ok" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} role="status" className="self-center">
               <p className="big max-w-[15ch] text-[clamp(1.9rem,8vw,3.2rem)] text-red">{tx(sent === "table" ? "contact.okTable" : "contact.ok")}</p>
+              {demo && <p className="mt-3 max-w-[40ch]">Anteprima: qui si vede solo l&apos;animazione, il messaggio non è partito.</p>}
               <button type="button" onClick={() => { setSent(null); setBody(""); }} className="btn bitten mt-7" style={{ "--btn": "var(--color-ink)" } as React.CSSProperties}>
                 {tx("contact.again")}
               </button>
             </motion.div>
           ) : (
-            <motion.form key="form" onSubmit={send} exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }} className="grid grid-cols-[minmax(0,1fr)] gap-5 self-start" noValidate>
+            <motion.form key="form" onSubmit={send} exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }} className="grid grid-cols-[minmax(0,1fr)] gap-5 self-start lg:sticky lg:top-28 lg:mt-4" noValidate>
               {reservationsEnabled && (
                 <div role="tablist" className="flex w-fit gap-1 rounded-[1rem] bg-ink/[0.07] p-1">
                   {(["message", "table"] as const).map((k) => (

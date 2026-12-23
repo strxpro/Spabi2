@@ -218,7 +218,7 @@ export const TOOLS: ToolDef[] = [
     obj({ field: { type: "string", enum: Object.keys(DEFAULT_INFO) }, value: { type: "string" } }, ["field", "value"])),
   T("set_opening_hours", "Imposta gli orari di apertura per uno o più giorni. days: 0 = domenica, 1 = lunedì … 6 = sabato. ranges vuoto = chiuso tutto il giorno.",
     obj({ days: { type: "array", items: { type: "integer" } }, ranges: { type: "array", items: { type: "array", items: { type: "string" } }, description: "es. [['12:00','14:30'],['19:00','22:45']]" } }, ["days", "ranges"])),
-  T("set_site_section", "Mostra o nasconde una sezione della pagina: story = descrizione, hunger = 'Quanta fame hai?', menu, where = dove siamo, contact = contatti.",
+  T("set_site_section", "Mostra o nasconde una sezione della pagina: story = descrizione, hunger = 'Quanta fame hai?', menu, where = dove siamo, contact = contatti, photos = foto indicative dei piatti create al computer (le foto vere restano visibili).",
     obj({ section: { type: "string", enum: [...SECTIONS] }, visible: { type: "boolean" } }, ["section", "visible"])),
   T("set_site_color", "Cambia un colore del sito: red = rosso principale, pink = rosa, basil = verde, night = sfondo notte, amber = luci.",
     obj({ color: { type: "string", enum: [...COLOR_KEYS] }, hex: { type: "string", description: "es. #D5121E" } }, ["color", "hex"])),
