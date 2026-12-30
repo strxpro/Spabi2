@@ -19,11 +19,12 @@ export const isMeat = (c: MenuCategory, it: MenuItem) => /^carni/.test(c.id) || 
 export const isFish = (c: MenuCategory, it: MenuItem) => /mare/.test(c.id) || has(FISH, it);
 export const isHot = (_c: MenuCategory, it: MenuItem) => has(HOT, it);
 
-export type Filters = { noMeat: boolean; noFish: boolean; hot: boolean; max: number; avoid: number[]; cheap: boolean };
-export const NO_FILTERS: Filters = { noMeat: false, noFish: false, hot: false, max: 0, avoid: [], cheap: false };
-export const activeCount = (f: Filters) => Number(f.noMeat) + Number(f.noFish) + Number(f.hot) + Number(f.max > 0) + f.avoid.length + Number(f.cheap);
+export type Filters = { noMeat: boolean; noFish: boolean; hot: boolean; max: number; avoid: number[]; cheap: boolean; only: "" | "new" | "offer" };
+export const NO_FILTERS: Filters = { noMeat: false, noFish: false, hot: false, max: 0, avoid: [], cheap: false, only: "" };
+export const activeCount = (f: Filters) => Number(f.noMeat) + Number(f.noFish) + Number(f.hot) + Number(f.max > 0) + f.avoid.length + Number(f.cheap) + Number(f.only !== "");
 
 export function passes(c: MenuCategory, it: MenuItem, f: Filters) {
+  if (f.only && it.tag !== f.only) return false;
   if (f.noMeat && isMeat(c, it)) return false;
   if (f.noFish && isFish(c, it)) return false;
   if (f.hot && !isHot(c, it)) return false;

@@ -34,6 +34,19 @@ export type ToolDef = {
 
 type Engine = { base: string; key: string; model: string };
 
+/**
+ * Bez własnego klucza (np. w demo) ten sam model idzie przez bramkę Vercela:
+ * strona przedstawia się tokenem wdrożenia, więc nie ma czego przechowywać.
+ */
+const GATEWAY = "https://ai-gateway.vercel.sh/v1";
+export async function gateway(): Promise<string> {
+  if (process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY) return "";
+  if (process.env.AI_GATEWAY_API_KEY) return process.env.AI_GATEWAY_API_KEY;
+  if (!process.env.VERCEL) return "";
+  const { getVercelOidcToken } = await import("@vercel/oidc");
+  return getVercelOidcToken().catch(() => "");
+}
+
 const groq = (model: string): Engine | null =>
   process.env.GROQ_API_KEY ? { base: GROQ, key: process.env.GROQ_API_KEY, model } : null;
 const gemini = (): Engine | null =>
@@ -41,7 +54,12 @@ const gemini = (): Engine | null =>
     ? { base: GEMINI, key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-2.5-flash" }
     : null;
 
-function chain(kind: "text" | "vision"): Engine[] {
+async function chain(kind: "text" | "vision"): Promise<Engine[]> {
+  const gw = await gateway();
+  if (gw) {
+    const m = kind === "vision" ? ["google/gemini-2.5-flash", "openai/gpt-5.4-mini"] : ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+    return m.map((model) => ({ base: GATEWAY, key: gw, model }));
+  }
   const list =
     kind === "vision"
       ? [gemini(), groq(process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b")]
@@ -54,8 +72,8 @@ function chain(kind: "text" | "vision"): Engine[] {
   return list.filter((e): e is Engine => e !== null);
 }
 
-export function aiConfigured() {
-  return Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY);
+export async function aiConfigured() {
+  return Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY || (await gateway()));
 }
 /** @deprecated nazwa zostawiona dla zgodności */
 export const groqConfigured = aiConfigured;
@@ -67,7 +85,7 @@ export async function chat(opts: {
   temperature?: number;
   maxTokens?: number;
 }): Promise<{ content: string | null; tool_calls?: ToolCall[]; model: string }> {
-  const engines = chain(opts.kind ?? "text");
+  const engines = await chain(opts.kind ?? "text");
   if (!engines.length) throw new Error("ai: brak GROQ_API_KEY / GEMINI_API_KEY");
 
   let lastErr = "";
@@ -85,9 +103,9 @@ export async function chat(opts: {
         body.tool_choice = "auto";
       }
       // modele „myślące": rozumowanie zostaje u dostawcy, do Telegrama idzie sama odpowiedź
-      if (e.model.startsWith("qwen/")) body.reasoning_format = "hidden";
+      if (e.base === GROQ && e.model.startsWith("qwen/")) body.reasoning_format = "hidden";
       if (e.model.startsWith("openai/gpt-oss")) {
-        body.include_reasoning = false;
+        if (e.base === GROQ) body.include_reasoning = false;
         body.reasoning_effort = "low";
       }
       try {
@@ -122,9 +140,11 @@ export async function chat(opts: {
 
 /** Głosówka z Telegrama → tekst (Whisper na Groq, z zastępstwem). */
 export async function transcribe(bytes: ArrayBuffer, filename: string): Promise<string> {
-  if (!process.env.GROQ_API_KEY) return "";
+  const gw = await gateway();
+  const key = process.env.GROQ_API_KEY || gw;
+  if (!key) return "";
   let last = "";
-  for (const model of ["whisper-large-v3", "whisper-large-v3-turbo"]) {
+  for (const model of gw ? ["openai/whisper-1", "openai/gpt-4o-mini-transcribe"] : ["whisper-large-v3", "whisper-large-v3-turbo"]) {
     const form = new FormData();
     // Telegram zapisuje głosówki jako „.oga" — Whisper tego rozszerzenia NIE
     // przyjmuje (400) i bot odpowiadał „nie zrozumiałem". To ten sam Opus/OGG,
@@ -137,9 +157,9 @@ export async function transcribe(bytes: ArrayBuffer, filename: string): Promise<
     // podpowiedź słownictwa: nazwy pizz i włoskie słowa kuchni
     form.append("prompt", "Pizzeria Spabi Next, Santa Teresa Gallura. Margherita, Diavola, Capricciosa, Bufalina, calzone, euro, prezzo, menu.");
     try {
-      const r = await fetch(`${GROQ}/audio/transcriptions`, {
+      const r = await fetch(`${gw ? GATEWAY : GROQ}/audio/transcriptions`, {
         method: "POST",
-        headers: { authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+        headers: { authorization: `Bearer ${key}` },
         body: form,
         signal: AbortSignal.timeout(40_000),
       });

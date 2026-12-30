@@ -139,6 +139,10 @@ const SECTION_LABEL: Record<SectionId, [string, string]> = {
   menu: ["Menù", "Tutte le categorie e i prezzi"],
   where: ["Dove siamo", "Foto dell'ingresso, mappa, orari"],
   contact: ["Contatti", "Modulo messaggi"],
+  news: ["Newsletter", "Iscrizione con scelta degli argomenti"],
+  chat: ["Assistente AI", "La chat in basso a destra"],
+  tips: ["Nuvolette", "L'assistente propone aiuto da solo"],
+  cta: ["Pulsante in basso", "Cambia con la sezione"],
 };
 
 function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags: Record<string, unknown>; setFlag: (k: string, v: boolean) => void }) {

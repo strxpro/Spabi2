@@ -7,14 +7,16 @@ import { ALLERGEN_NAMES, allergenLabel, effectiveAllergens } from "@/lib/allerge
 import { euroPrice, hasAmount, localPrice } from "@/lib/currency";
 import { activeCount, firstPrice, NO_FILTERS, passes, type Filters } from "@/lib/dietary";
 import { dishPhoto, EMPTY_PLATE, GROUP_PHOTO } from "@/lib/dishPhotos";
+import { hit } from "@/lib/hit";
 import { ING, ingredientsText } from "@/lib/ingredients";
 import { catFootnote, catTitle } from "@/lib/menuCategories";
 import type { MenuCategory, MenuItem } from "@/lib/menuData";
 import { itemName, itemNameAll } from "@/lib/menuItems";
 import { noteText } from "@/lib/menuNotes";
 import { useSite } from "@/lib/MenuProvider";
-import { pin } from "@/lib/smoothScroll";
+import { pin, smoothScrollTo } from "@/lib/smoothScroll";
 import { useReservation } from "@/lib/ReservationProvider";
+import Banner from "./Banner";
 import { Next, Pull } from "./bits";
 import GoodToKnow from "./GoodToKnow";
 import { useStage } from "./Stage";
@@ -61,13 +63,24 @@ export default function MenuSection() {
 
   // pasek dostaje własne tło dopiero, gdy się przyklei
   useEffect(() => {
-    const el = sill.current;
-    if (!el) return;
-    // „okno" obserwatora to wszystko powyżej 9% ekranu: działa też po skoku ze środka strony,
-    // i chwilę wcześniej, zanim pasek dojedzie pod przycisk w rogu
-    const io = new IntersectionObserver(([e]) => setStuck(e.isIntersecting), { rootMargin: "99999px 0px -91% 0px" });
-    io.observe(el);
-    return () => io.disconnect();
+    // liczone z pozycji, nie obserwatorem: Safari na iPhonie potrafił przegapić moment przyklejenia
+    // i przycisk w rogu zostawał na filtrach
+    let raf = 0;
+    const look = () => {
+      raf = 0;
+      const el = sill.current;
+      const end = bar.current?.parentElement?.getBoundingClientRect().bottom ?? 0;
+      if (el) setStuck(el.getBoundingClientRect().top < 76 && end > 40);
+    };
+    const on = () => { raf ||= requestAnimationFrame(look); };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+    };
   }, []);
 
   // na telefonie flaga w rogu ustępuje miejsca nazwie kategorii
@@ -110,6 +123,29 @@ export default function MenuSection() {
     window.addEventListener("spabi-menu", h);
     return () => window.removeEventListener("spabi-menu", h);
   }, [menu]);
+
+  // danie z rozmowy albo z baneru: kategoria się rozwija, strona dojeżdża do talerza
+  useEffect(() => {
+    const h = (e: Event) => {
+      const id = String((e as CustomEvent).detail ?? "");
+      const c = menu.find((x) => x.items.some((it) => `${x.id}/${it.name}` === id));
+      if (!c) return stage.go("#menu");
+      setQ("");
+      setPanel(null);
+      setF(NO_FILTERS);
+      setGroup(groupOf(c.id));
+      setOpen((o) => [...new Set([...o, c.id])]);
+      setDish("");
+      setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`[data-dish="${CSS.escape(id)}"]`);
+        if (!el) return;
+        smoothScrollTo(el);
+        setTimeout(() => setDish(id), 950);
+      }, 520);
+    };
+    window.addEventListener("spabi-dish", h);
+    return () => window.removeEventListener("spabi-dish", h);
+  }, [menu, stage]);
 
   // rozwinięty panel zamyka dotknięcie obok i Escape
   useEffect(() => {
@@ -176,6 +212,12 @@ export default function MenuSection() {
     return AVOID.filter((n) => s.has(n));
   }, [menu]);
 
+  const tags = useMemo(() => {
+    const n = { new: 0, offer: 0 };
+    for (const c of menu) for (const it of c.items) if (it.tag) n[it.tag]++;
+    return n;
+  }, [menu]);
+
   if (!show("menu")) return null;
   const cats = seen.filter((c) => groupOf(c.id) === group);
   const current = cats.find((c) => c.id === (stuck ? at : "")) ?? cats.find((c) => open.includes(c.id)) ?? cats[0];
@@ -186,6 +228,14 @@ export default function MenuSection() {
     setQ("");
     if (panel === "find") setPanel(null);
     setOpen(menu.filter((c) => groupOf(c.id) === g).slice(0, 1).map((c) => c.id));
+  };
+  /** „Nowości" i „Okazje" jednym dotknięciem: od razu grupa, w której coś takiego jest. */
+  const tagged = (t: "new" | "offer") => {
+    const on = f.only !== t;
+    setF({ ...NO_FILTERS, only: on ? t : "" });
+    if (!on) return;
+    const has = (g: Group) => menu.some((c) => groupOf(c.id) === g && c.items.some((it) => it.tag === t));
+    if (!has(group)) setGroup(GROUPS.find(has) ?? group);
   };
   const goCat = (c: MenuCategory) => {
     const g = groupOf(c.id);
@@ -222,7 +272,7 @@ export default function MenuSection() {
               <button key={g} type="button" role="tab" aria-selected={act} onClick={() => pick(g)} className={`group/plate relative flex flex-col items-center gap-2 pb-2.5 transition-opacity duration-300 ${on && !count[g] ? "opacity-30" : ""}`}>
                 <motion.span className="block w-full max-w-[9.5rem]" initial={false} animate={{ scale: act ? 1.08 : 0.84, rotate: g === "drink" || g === "kitchen" ? 0 : act ? 0 : -50 }} whileTap={{ scale: 0.76 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`${GROUP_PHOTO[g]}-s.webp`} srcSet={`${GROUP_PHOTO[g]}-s.webp 176w, ${GROUP_PHOTO[g]}.webp 480w`} sizes="(min-width: 768px) 152px, 18vw" alt="" width={176} height={176} className="dish-shadow w-full transition-transform duration-500 group-hover/plate:-translate-y-1" />
+                  <img src={`${GROUP_PHOTO[g]}-s.webp`} srcSet={`${GROUP_PHOTO[g]}-s.webp 176w, ${GROUP_PHOTO[g]}.webp 480w`} sizes="(min-width: 768px) 152px, 18vw" loading="lazy" alt="" width={176} height={176} className="dish-shadow w-full transition-transform duration-500 group-hover/plate:-translate-y-1" />
                 </motion.span>
                 <span className={`relative text-center text-[clamp(0.8rem,3.5vw,1.1rem)] font-bold leading-tight transition-colors ${act ? "text-red" : ""}`}>
                   {tx(`menu.g.${g}`)}
@@ -233,12 +283,24 @@ export default function MenuSection() {
             );
           })}
         </div>
+        <Banner className="mt-6 w-full md:max-w-lg" />
+        {/* nowości i okazje pod ręką, ale tylko wtedy, gdy naprawdę jakieś są */}
+        {tags.new + tags.offer > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {(["new", "offer"] as const).filter((t) => tags[t]).map((t) => (
+              <button key={t} type="button" aria-pressed={f.only === t} onClick={() => tagged(t)} className={`flex min-h-12 items-center gap-2.5 rounded-[0.95rem] px-4 text-[1.05rem] font-bold transition-colors duration-300 ${f.only === t ? "bg-red text-white" : "bg-amber text-ink"}`}>
+                {tx(`menu.f.${t}`)}
+                <span className="tabular-nums opacity-60">{tags[t]}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-4 md:mt-6">
         <div ref={sill} aria-hidden="true" className="h-px" />
         <div ref={bar} className={`sticky top-0 z-20 transition-shadow duration-300 ${stuck || panel ? "dough" : ""} ${stuck || panel ? "shadow-[0_12px_24px_-18px_rgb(33_9_11/0.5)]" : ""}`}>
-          <div className={`wrap flex h-[4.4rem] items-center gap-2 transition-[padding] duration-300 ${stuck ? "!pr-[5.2rem] md:!pr-[clamp(6.4rem,11vw,9.5rem)]" : ""}`}>
+          <div className={`wrap flex h-[4.4rem] items-center gap-2 transition-[padding] duration-300 ${stuck ? "md:!pr-[clamp(6.4rem,11vw,9.5rem)]" : ""}`}>
             <AnimatePresence mode="popLayout" initial={false}>
               {panel === "find" ? (
                 <motion.div key="find" className="min-w-0 flex-1 md:max-w-sm" initial={{ opacity: 0, scaleX: 0.4 }} animate={{ opacity: 1, scaleX: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} style={{ originX: 1 }} transition={{ duration: 0.25 }}>
@@ -278,6 +340,18 @@ export default function MenuSection() {
                 <motion.path d="M18 6 L6 18" initial={false} animate={{ pathLength: panel === "find" ? 1 : 0, opacity: panel === "find" ? 1 : 0 }} />
               </svg>
             </button>
+            {/* na telefonie główny przycisk wchodzi do paska, więc nic się na nic nie nakłada */}
+            <button
+              type="button"
+              aria-label={tx("nav.open")}
+              tabIndex={stuck ? 0 : -1}
+              aria-hidden={!stuck}
+              onClick={() => { setPanel(null); window.dispatchEvent(new CustomEvent("spabi-panel")); }}
+              className="grid h-12 flex-none place-items-center overflow-hidden rounded-[0.9rem] bg-ink text-white md:hidden"
+              style={{ width: stuck ? "3rem" : 0, marginLeft: stuck ? 0 : "-.5rem", opacity: stuck ? 1 : 0, transition: "width .35s var(--ease-out-expo), margin .35s var(--ease-out-expo), opacity .2s" }}
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M4 8.5h16M9 15.5h11" /></svg>
+            </button>
           </div>
 
           <AnimatePresence>
@@ -316,6 +390,8 @@ export default function MenuSection() {
                   <div className="wrap pb-6 pt-3"><div className="max-w-3xl">
                     <p className="big text-[1.7rem] text-red">{tx("menu.filter")}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
+                      {tags.new > 0 && chip(f.only === "new", tx("menu.f.new"), () => setF({ ...f, only: f.only === "new" ? "" : "new" }))}
+                      {tags.offer > 0 && chip(f.only === "offer", tx("menu.f.offer"), () => setF({ ...f, only: f.only === "offer" ? "" : "offer" }))}
                       {chip(f.noMeat, tx("menu.f.noMeat"), () => setF({ ...f, noMeat: !f.noMeat }))}
                       {chip(f.noFish, tx("menu.f.noFish"), () => setF({ ...f, noFish: !f.noFish }))}
                       {chip(f.hot, tx("menu.f.hot"), () => setF({ ...f, hot: !f.hot }))}
@@ -360,7 +436,7 @@ export default function MenuSection() {
                   <button type="button" className="btn bitten mt-5" onClick={() => setF(NO_FILTERS)}>{tx("menu.f.clear")}</button>
                 </div>
               )}
-              {cats.map((c, n) => <Category key={c.id} cat={c} dish={dish} setDish={setDish} demo={n === 0} open={on > 0 || open.includes(c.id)} toggle={() => (on > 0 ? undefined : setOpen((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id])))} />)}
+              {cats.map((c) => <Category key={c.id} cat={c} dish={dish} setDish={setDish} open={on > 0 || open.includes(c.id)} toggle={() => (on > 0 ? undefined : setOpen((o) => (o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id])))} />)}
             </div>
           )}
           {show("photos") && <p className="mt-8 max-w-[62ch] text-[0.95rem] opacity-70">{tx("menu.photoNote")}</p>}
@@ -373,7 +449,7 @@ export default function MenuSection() {
 
 type Open = { dish: string; setDish: React.Dispatch<React.SetStateAction<string>> };
 
-function Category({ cat, open, toggle, demo, dish, setDish }: Open & { cat: MenuCategory; open: boolean; toggle: () => void; demo?: boolean }) {
+function Category({ cat, open, toggle, dish, setDish }: Open & { cat: MenuCategory; open: boolean; toggle: () => void }) {
   const { locale, show } = useSite();
   const foot = catFootnote(cat.id, locale, cat.footnote);
   const half = Math.ceil(cat.items.length / 2);
@@ -391,7 +467,7 @@ function Category({ cat, open, toggle, demo, dish, setDish }: Open & { cat: Menu
           <span aria-hidden="true" className="flex flex-none">
             {peek.map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={src} src={src} alt="" loading="lazy" width={56} height={56} className={`dish-shadow -ml-5 h-12 w-12 object-contain first:ml-0 md:h-16 md:w-16 ${i === 2 ? "hidden sm:block" : ""}`} style={{ transition: `transform .5s ${i * 0.05}s var(--ease-out-expo), opacity .3s ${i * 0.05}s`, transform: open ? "translateY(46px) scale(.5) rotate(50deg)" : "none", opacity: open ? 0 : 1 }} />
+              <img key={src} src={src} alt="" loading="lazy" width={56} height={56} className={`-ml-5 h-12 w-12 object-contain first:ml-0 md:h-16 md:w-16 ${i === 2 ? "hidden sm:block" : ""}`} style={{ transition: `transform .5s ${i * 0.05}s var(--ease-out-expo), opacity .3s ${i * 0.05}s`, transform: open ? "translateY(46px) scale(.5) rotate(50deg)" : "none", opacity: open ? 0 : 1 }} />
             ))}
           </span>
           <Next className={`!h-5 !w-6 transition-transform duration-500 ${open ? "rotate-90 text-red" : ""}`} />
@@ -404,7 +480,7 @@ function Category({ cat, open, toggle, demo, dish, setDish }: Open & { cat: Menu
             <div className="grid gap-x-16 pb-6 lg:grid-cols-2">
               {[cat.items.slice(0, half), cat.items.slice(half)].map((part, k) => (
                 <ul key={k} className={k ? "max-lg:border-t max-lg:border-ink/10 empty:hidden" : ""}>
-                  {part.map((it, n) => <Dish key={it.name} cat={cat} it={it} dish={dish} setDish={setDish} n={n} demo={demo && !k && n === 0} />)}
+                  {part.map((it, n) => <Dish key={it.name} cat={cat} it={it} dish={dish} setDish={setDish} n={n} />)}
                 </ul>
               ))}
             </div>
@@ -416,26 +492,12 @@ function Category({ cat, open, toggle, demo, dish, setDish }: Open & { cat: Menu
   );
 }
 
-/** Pierwsze danie raz samo się otwiera: od razu widać, że dania można dotknąć i co znaczą cyferki. */
-let shown = false;
-
-function Dish({ cat, it, hint, n = 0, demo, dish, setDish }: Open & { cat: MenuCategory; it: MenuItem; hint?: string; n?: number; demo?: boolean }) {
+function Dish({ cat, it, hint, n = 0, dish, setDish }: Open & { cat: MenuCategory; it: MenuItem; hint?: string; n?: number }) {
   const { tx, locale, orderingEnabled, show } = useSite();
   const { add, inc, dec, qtyOf } = useReservation();
   const id = `${cat.id}/${it.name}`;
   const more = dish === id;
   const row = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    const el = row.current;
-    if (!demo || shown || !el) return;
-    let wait: ReturnType<typeof setTimeout>;
-    const io = new IntersectionObserver(([e]) => {
-      clearTimeout(wait);
-      if (e.isIntersecting) wait = setTimeout(() => { shown = true; io.disconnect(); setDish((d) => d || id); }, 900);
-    }, { rootMargin: "-20% 0px -25% 0px" });
-    io.observe(el);
-    return () => { clearTimeout(wait); io.disconnect(); };
-  }, [demo, id, setDish]);
   const key = it.slug ?? it.name;
   const qty = qtyOf(key);
   const all = effectiveAllergens(it.allergens, { name: it.name, ing: it.ing, categoryId: cat.id, categoryTitle: cat.title });
@@ -449,8 +511,8 @@ function Dish({ cat, it, hint, n = 0, demo, dish, setDish }: Open & { cat: MenuC
   const hot = !/^(dessert|dolc|gelat)/.test(cat.id) && groupOf(cat.id) !== "drink" && !/insalata|caprese|taglierino|pomodorini/i.test(it.name);
   const toggle = () => {
     const el = row.current;
-    shown = true;
     setDish(more ? "" : id);
+    if (!more) hit(`dish:${it.name.slice(0, 80)}`);
     if (more || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // poprzednie danie zwija się nad palcem: dotknięte zostaje w miejscu, a gdy talerz się nie mieści, podjeżdża wyżej
     const at = el.getBoundingClientRect().top;
@@ -462,18 +524,19 @@ function Dish({ cat, it, hint, n = 0, demo, dish, setDish }: Open & { cat: MenuC
   const plate = !photo && show("photos") && !/^(aggiunt|sostituz)/.test(cat.id);
 
   return (
-    <li ref={row} className="rise border-t border-ink/10 first:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
+    <li ref={row} data-dish={id} className="rise scroll-mt-[5.4rem] border-t border-ink/10 first:border-0" style={{ animationDelay: `${Math.min(n, 9) * 32}ms` }}>
       <button type="button" aria-expanded={more} onClick={toggle} className={`group grid w-full items-center gap-x-4 py-3 text-left ${photo || plate ? "grid-cols-[4.9rem_1fr_auto]" : "grid-cols-[1fr_auto]"}`}>
         {(photo || plate) && (
           <span className="relative block h-[4.9rem] w-[4.9rem]" style={{ transition: "transform .5s var(--ease-out-expo), opacity .25s", transform: more && photo ? "translateY(26px) scale(1.25)" : "none", opacity: more && photo ? 0 : 1 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo?.small ?? EMPTY_PLATE} alt="" loading="lazy" width={78} height={78} className={`dish-shadow h-full w-full transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${photo?.own ? "rounded-[1rem] object-cover" : "object-contain"} ${/^(pizz|calz)/.test(cat.id) ? "group-hover:rotate-[60deg]" : "group-hover:scale-110"} ${plate ? "opacity-45" : ""}`} />
+            <img src={photo?.small ?? EMPTY_PLATE} alt="" loading="lazy" width={78} height={78} className={`${photo?.round || plate ? "dish-round" : ""} h-full w-full transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${photo?.own ? "rounded-[1rem] object-cover" : "object-contain"} ${/^(pizz|calz)/.test(cat.id) ? "group-hover:rotate-[60deg]" : "group-hover:scale-110"} ${plate ? "opacity-45" : ""}`} />
           </span>
         )}
         <span className="min-w-0 self-center">
           <span className="pull font-display text-[1.2rem] font-bold leading-tight [font-stretch:84%] group-hover:text-red group-hover:[font-stretch:98%] group-aria-expanded:text-red group-aria-expanded:[font-stretch:98%]">
             {name}
           </span>
+          {it.tag && <span className="ml-2 inline-block -translate-y-0.5 rounded-[0.5rem] bg-amber px-2 py-0.5 text-[0.8rem] font-bold leading-tight">{tx(`menu.f.${it.tag}`)}</span>}
           {all.length > 0 && <span className="ml-2 whitespace-nowrap align-super text-[0.72rem] font-semibold tracking-wide opacity-60">{all.map(allergenLabel).join(" ")}</span>}
           {(desc || note || hint) && (
             <span className="mt-1 block max-w-[52ch] text-[0.98rem] leading-snug opacity-75">
@@ -484,7 +547,8 @@ function Dish({ cat, it, hint, n = 0, demo, dish, setDish }: Open & { cat: MenuC
         </span>
         {it.price && (
           <span className="self-start pt-3 text-right tabular-nums">
-            <span className="block whitespace-nowrap text-[1.08rem] font-bold">{euroPrice(it.price)}</span>
+            <span className={`block whitespace-nowrap text-[1.08rem] font-bold ${it.oldPrice ? "text-red" : ""}`}>{euroPrice(it.price)}</span>
+            {it.oldPrice && <s className="block text-[0.92rem] opacity-55">{euroPrice(it.oldPrice)}</s>}
             {alt && <span className="block text-[0.85rem] opacity-60">{alt}</span>}
           </span>
         )}

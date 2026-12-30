@@ -6,3 +6,5 @@ export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ges
 export const SUPABASE_PUBLIC_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_7uooWaYRLy-hAH7Y0LcEQg_c4Ewy9Qc";
 /** Podgląd offline (bez serwera i bazy). */
 export const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
+/** Wersja demo dla klienta: pełny serwer, ale własna pamięć zamiast bazy lokalu (src/lib/demo). */
+export const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";

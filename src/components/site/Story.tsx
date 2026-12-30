@@ -10,7 +10,7 @@ import { Next, Pull, useAct } from "./bits";
 /**
  * OPIS KLIENTA, cały, słowo w słowo, opowiedziany jak relacja w telefonie: pięć ujęć, które same idą dalej.
  * Nad tekstem jest czerwony stół widziany z góry i to on opowiada:
- * 1 lokal na talerzu, 2 na miejscu / na wynos / z dostawą, 3 stół się zapełnia, 4 kawałki idą do gości, 5 pies, karta, flagi.
+ * 1 pocztówka z lokalem (najpierw adres, potem obraca się na zdjęcie), 2 na miejscu / na wynos / z dostawą, 3 stół się zapełnia, 4 kawałki idą do gości, 5 pies, karta, flagi.
  * Rzeczy zostają na stole między ujęciami i się przesuwają, zamiast znikać i wracać.
  * Słowa zapalają się w tempie czytania, równo z kreską postępu, a stół lekko przechyla się za palcem, myszą albo telefonem.
  * Przytrzymanie zatrzymuje, dotknięcie i przesunięcie palcem zmienia ujęcie, podkreślone słowa to przyciski.
@@ -23,10 +23,10 @@ type Prop = { id: string; src?: string; at: [Pose, Pose, Pose, Pose, Pose]; wait
 const D = "/img/dish/";
 const T = "/img/tavola/";
 const PROPS: Prop[] = [
-  // talerze: pierwszy niesie zdjęcie werandy, potem kawałek pizzy, na końcu siada do niego czwórka gości
-  { id: "plate", src: `${T}plate.webp`, at: [[50, 50, 72, 0], [25, 32, 48, 0], null, [17, 24, 32, 0], null], z: 1 },
-  { id: "napkin", src: `${T}napkin.webp`, at: [[9, 66, 30, -30], null, null, null, null], wait: 1, z: 0, from: [-60, 20] },
-  { id: "bowl", src: `${T}chilli.webp`, at: [[90, 78, 22, 0], [90, 88, 22, 30], null, null, null], wait: 2, z: 1, from: [60, 30] },
+  // talerze: najpierw kawałek pizzy, potem siada do nich czwórka gości
+  { id: "plate", src: `${T}plate.webp`, at: [null, [25, 32, 48, 0], null, [17, 24, 32, 0], null], z: 1 },
+  { id: "napkin", src: `${T}napkin.webp`, at: [[13, 80, 34, -24], null, null, null, null], wait: 1, z: 0, from: [-60, 20] },
+  { id: "bowl", src: `${T}chilli.webp`, at: [[88, 86, 23, 0], [90, 88, 22, 30], null, null, null], wait: 2, z: 1, from: [60, 30] },
   { id: "p2", src: `${T}plate.webp`, at: [null, null, null, [83, 24, 32, 0], null], wait: 1, z: 1, from: [60, -40] },
   { id: "p3", src: `${T}plate.webp`, at: [null, null, null, [17, 77, 32, 0], null], wait: 2, z: 1, from: [-60, 40] },
   { id: "p4", src: `${T}plate.webp`, at: [null, null, null, [83, 77, 32, 0], null], wait: 3, z: 1, from: [60, 40] },
@@ -73,7 +73,7 @@ const quiet = {
 };
 
 export default function Story() {
-  const { tx, show, img } = useSite();
+  const { tx, show, img, info } = useSite();
   const act = useAct();
   const root = useRef<HTMLElement>(null);
   const table = useRef<HTMLDivElement>(null);
@@ -199,11 +199,12 @@ export default function Story() {
       width: `${w}%`,
       zIndex: p.z,
       opacity: pose ? 1 : 0,
+      visibility: pose ? "visible" : "hidden",
       translate: `calc(var(--mx, 0) * ${(p.z ?? 1) * -2.2}px) calc(var(--my, 0) * ${(p.z ?? 1) * -1.7}px)`,
       transform: `translate(-50%,-50%) translate(${pose ? 0 : fx}%, ${pose ? 0 : fy}%) rotate(${pose ? r : r + (fx || 40) * 0.6}deg) scale(${pose ? 1 : 1.12})`,
       transition: pose
-        ? `transform .85s ${wait}ms cubic-bezier(.2,1.25,.35,1), left .85s var(--ease-out-expo), top .85s var(--ease-out-expo), width .85s var(--ease-out-expo), opacity .22s ${wait}ms, translate .5s var(--ease-out-expo)`
-        : "transform .4s cubic-bezier(.5,0,.8,.4), opacity .28s .06s",
+        ? `transform .85s ${wait}ms cubic-bezier(.2,1.25,.35,1), left .85s var(--ease-out-expo), top .85s var(--ease-out-expo), width .85s var(--ease-out-expo), opacity .22s ${wait}ms, translate .5s var(--ease-out-expo), visibility 0s`
+        : "transform .4s cubic-bezier(.5,0,.8,.4), opacity .28s .06s, visibility 0s .4s",
     };
   };
   const on = (n: number) => scene === n;
@@ -220,18 +221,38 @@ export default function Story() {
           <div className="tilt [transform-origin:50%_100%]">
             <div ref={table} aria-hidden="true" data-tap="1" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="relative touch-pan-y aspect-[6/5] w-full cursor-pointer select-none max-md:mx-auto max-md:max-w-[54svh]">
               {PROPS.map((p) => (
-                <span key={p.id} className="pointer-events-none absolute block aspect-square will-change-transform" style={place(p)}>
+                <span key={p.id} className={`pointer-events-none absolute block aspect-square ${near ? "will-change-transform" : ""}`} style={place(p)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.src} alt="" width={420} height={420} draggable={false} className={`h-full w-full ${p.id === "dog" ? "wag" : "table-shadow"} ${p.id === "pizza" ? "cut" : ""}`} data-cut={p.id === "pizza" && scene === 3} />
                   {(p.id === "pizza" || p.id === "s1") && scene > 0 && p.at[scene] && [20, 44, 62].map((x, k) => <span key={x} className="steam" style={{ left: `${x}%`, animationDelay: `${0.9 + k * 1.15}s` }} />)}
                 </span>
               ))}
-              {/* 1: zdjęcie lokalu od klienta podane na talerzu, z pinezką przy drzwiach */}
-              <span className="pointer-events-none absolute block overflow-hidden rounded-full" style={{ left: "50%", top: "50%", width: "47%", aspectRatio: 1, zIndex: 2, transform: `translate(-50%,-50%) scale(${on(0) ? 1 : 0.2})`, opacity: on(0) ? 1 : 0, transition: on(0) ? "transform .8s .35s cubic-bezier(.2,1.25,.35,1), opacity .2s .35s" : "transform .35s, opacity .25s" }}>
+              {/* 1: dwie odbitki od klienta. Mniejsza z wejściem leży pod spodem, a duża przylatuje jak pocztówka:
+                  najpierw widać adres i znaczek, potem obraca się na zdjęcie całej werandy */}
+              <span className="print pointer-events-none absolute block" style={{ left: "70%", top: "76%", width: "43%", aspectRatio: "700 / 510", zIndex: 1, transform: `translate(-50%,-50%) translate(${on(0) ? "0,0" : "70%,60%"}) rotate(${on(0) ? 7 : 34}deg)`, opacity: on(0) ? 1 : 0, transition: on(0) ? "transform .9s .1s cubic-bezier(.2,1.15,.35,1), opacity .2s .1s" : "transform .4s, opacity .25s" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img("facade")} alt="" draggable={false} className="pan absolute top-0 h-full max-w-none" style={{ animationPlayState: on(0) ? "running" : "paused" }} />
+                <img src={img("entrance")} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
               </span>
-              <svg viewBox="0 0 400 400" className="pointer-events-none absolute" style={{ left: "53%", top: "38%", width: "25%", zIndex: 7, transformOrigin: "50% 95%", transform: `translate(-50%,-60%) translateY(${on(0) ? 0 : -160}%)`, opacity: on(0) ? 1 : 0, transition: on(0) ? "transform .7s .85s cubic-bezier(.3,1.6,.5,1), opacity .15s .85s" : "transform .3s, opacity .2s", filter: "drop-shadow(0 8px 8px rgb(40 0 4 / .45))" }}>
+              <span className="pointer-events-none absolute block [perspective:900px]" style={{ left: "49%", top: "40%", width: "94%", aspectRatio: "1600 / 830", zIndex: 3, transform: `translate(-50%,-50%) translate(${on(0) ? "0,0" : "-46%,-70%"}) rotate(${on(0) ? -4 : -22}deg)`, opacity: on(0) ? 1 : 0, transition: on(0) ? "transform .95s .3s cubic-bezier(.2,1.1,.35,1), opacity .2s .3s" : "transform .4s, opacity .25s" }}>
+                <span className="absolute inset-0 block [transform-style:preserve-3d]" style={{ transform: `rotateY(${on(0) ? 0 : -180}deg)`, transition: on(0) ? "transform 1.15s 1.05s cubic-bezier(.45,0,.15,1)" : "transform 0s .4s" }}>
+                  <span className="print absolute inset-0 block overflow-hidden [backface-visibility:hidden]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img("facade")} alt="" draggable={false} className="h-full w-full object-cover object-[60%_30%]" />
+                  </span>
+                  <span className="print absolute inset-0 flex items-end bg-white text-ink [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img("logo")} alt="" draggable={false} className="absolute left-[6%] top-1/2 w-[39%] -translate-y-1/2 rotate-[-5deg]" />
+                    <span className="absolute inset-y-[10%] left-1/2 w-px bg-ink/25" />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/img/pizza-1.webp" alt="" draggable={false} className="absolute right-[6%] top-[9%] w-[17%] border-2 border-dotted border-ink/25 p-[1%]" />
+                    <svg viewBox="0 0 120 80" className="absolute right-[19%] top-[2%] w-[24%] rotate-[-10deg]" fill="none" stroke="var(--color-red)" strokeWidth="2" opacity=".7"><circle cx="40" cy="40" r="27" /><circle cx="40" cy="40" r="19" /><path d="M66 26q12-9 24 0t24 0M69 40q12-9 24 0t24 0M66 54q12-9 24 0t24 0" /></svg>
+                    <span className="mb-[4.5%] ml-[54%] grid w-[42%] gap-1.5 font-display text-[clamp(.7rem,3vw,1.05rem)] leading-tight md:text-[clamp(.8rem,1.25vw,1.15rem)]">
+                      {["Spabi Next", info.street, info.city].map((l) => <span key={l} className="border-b border-ink/25 pb-[3%]">{l}</span>)}
+                    </span>
+                  </span>
+                </span>
+              </span>
+              <svg viewBox="0 0 400 400" className="pointer-events-none absolute" style={{ left: "62%", top: "34%", width: "19%", zIndex: 7, transformOrigin: "50% 95%", transform: `translate(-50%,-60%) translateY(${on(0) ? 0 : -160}%)`, opacity: on(0) ? 1 : 0, transition: on(0) ? "transform .7s 2.15s cubic-bezier(.3,1.6,.5,1), opacity .15s 2.15s" : "transform .3s, opacity .2s", filter: "drop-shadow(0 8px 8px rgb(40 0 4 / .45))" }}>
                 <path fill="var(--color-red)" d="M200 24 C126 24 68 82 68 156 C68 252 200 378 200 378 C200 378 332 252 332 156 C332 82 274 24 200 24 Z" />
                 <path fill="#fff" d="M138 112 Q200 78 262 112 L208 222 Q200 236 192 222 Z" />
               </svg>

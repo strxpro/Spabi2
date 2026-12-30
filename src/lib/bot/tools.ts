@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { adminPassword } from "@/lib/adminServer";
 import { ING } from "@/lib/ingredients";
 import type { ToolDef } from "./groq";
 import {
@@ -118,7 +119,7 @@ async function setSetting(db: SupabaseClient, key: string, value: unknown) {
 async function internal(ctx: ToolCtx, path: string, body: unknown) {
   const r = await fetch(`${ctx.origin}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-admin-secret": process.env.ORDER_ADMIN_SECRET ?? "" },
+    headers: { "content-type": "application/json", "x-admin-secret": adminPassword() },
     body: JSON.stringify(body),
   });
   const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;

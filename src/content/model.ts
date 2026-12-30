@@ -28,7 +28,7 @@ export type ButtonAction = "menu" | "contact" | "where" | "call" | "hours" | "hu
 export type SiteButton = { label: Partial<Record<Locale, string>>; action: ButtonAction; url?: string; on: boolean };
 
 /** `photos` to nie sekcja, tylko przełącznik wygenerowanych zdjęć dań (własne zdjęcia z panelu widać zawsze). */
-export const SECTIONS = ["story", "menu", "photos", "hunger", "contact", "where"] as const;
+export const SECTIONS = ["story", "menu", "photos", "hunger", "contact", "where", "news", "chat", "tips", "cta"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export const COLOR_KEYS = ["red", "pink", "basil", "night", "amber"] as const;
@@ -37,7 +37,11 @@ export type ColorKey = (typeof COLOR_KEYS)[number];
 export const IMAGE_KEYS = ["logoNight", "logo", "facade", "facadeOff", "entrance", "pizza1", "pizza2", "pizza3", "pizza4"] as const;
 export type ImageKey = (typeof IMAGE_KEYS)[number];
 
+/** Pasek z nowością: tekst we wszystkich językach, opcjonalnie danie, do którego prowadzi. */
+export type Banner = { on: boolean; text: Partial<Record<Locale, string>>; dish?: string; until?: string };
+
 export type SiteContent = {
+  banner?: Banner;
   texts?: Record<string, Partial<Record<Locale, string>>>;
   info?: Partial<Info>;
   hours?: Record<string, Range[]>;
@@ -161,6 +165,15 @@ export function cleanContent(raw: unknown): SiteContent {
       if (Object.keys(row).length) texts[k] = row;
     }
     if (Object.keys(texts).length) out.texts = texts;
+  }
+  if (isObj(r.banner) && isObj(r.banner.text)) {
+    const text: Partial<Record<Locale, string>> = {};
+    for (const l of LOCALES) if (typeof r.banner.text[l] === "string") text[l] = (r.banner.text[l] as string).trim().slice(0, 160);
+    if (Object.values(text).some(Boolean)) {
+      out.banner = { on: r.banner.on !== false, text };
+      if (typeof r.banner.dish === "string" && r.banner.dish) out.banner.dish = r.banner.dish.slice(0, 160);
+      if (typeof r.banner.until === "string" && /^\d{4}-\d\d-\d\d$/.test(r.banner.until)) out.banner.until = r.banner.until;
+    }
   }
   if (isObj(r.info)) {
     const info: Partial<Info> = {};

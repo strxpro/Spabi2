@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { adminClient } from "@/lib/adminServer";
+import { adminClient, isAuthorized } from "@/lib/adminServer";
 import { applyPending, closePending, getPending, runAgent, type AgentResult } from "@/lib/bot/agent";
 import { aiConfigured, transcribe } from "@/lib/bot/groq";
 import { buildReport, runTool } from "@/lib/bot/tools";
@@ -131,7 +131,7 @@ async function handleMessage(msg: TgMessage, origin: string) {
   if (login) {
     if (msg.chat.type !== "private") return sendText(chatId, "🔒 Per sicurezza usa /login solo in chat privata con me.");
     if (!db) return sendText(chatId, "⚠️ Database non configurato.");
-    if (login[1].trim() !== process.env.ORDER_ADMIN_SECRET) return sendText(chatId, "❌ <b>Password errata.</b>");
+    if (!isAuthorized(login[1].trim())) return sendText(chatId, "❌ <b>Password errata.</b>");
     await db.from("bot_admins").upsert({ chat_id: chatId, name: msg.from?.first_name ?? msg.chat.first_name ?? null });
     return sendText(chatId, `<b>✅ Accesso fatto!</b>\n\n${HELP}`, mainKeyboard);
   }
@@ -152,7 +152,7 @@ async function handleMessage(msg: TgMessage, origin: string) {
   const quick = await quickScreen(db, cmd, text, chatId, origin);
   if (quick) return sendText(chatId, quick.text, quick.markup ?? kbFor(msg.chat.type));
 
-  if (!aiConfigured()) return sendText(chatId, "⚠️ Manca la chiave dell'AI (GROQ_API_KEY) sul server.");
+  if (!(await aiConfigured())) return sendText(chatId, "⚠️ Manca la chiave dell'AI (GROQ_API_KEY) sul server.");
 
   await sendTyping(chatId);
   const typing = setInterval(() => void sendTyping(chatId), 4500);

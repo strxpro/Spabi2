@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import CountryFlag from "@/components/CountryFlag";
 import { LOCALES, LOCALE_FLAG, LOCALE_META, type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/I18nProvider";
+import { useHere } from "@/lib/here";
 import { useSite } from "@/lib/MenuProvider";
 import type { SiteButton } from "@/content/model";
 import { HoursTable, Next, StatusLine, useAct } from "./bits";
@@ -18,11 +19,11 @@ import { useStage } from "./Stage";
  * Pięć przycisków klienta czeka w panelu, który otwiera się kołem z tego samego miejsca.
  */
 export default function Header() {
-  const { buttons, label, tx, locale, info, img, show, orderingEnabled, content } = useSite();
+  const { buttons, label, tx, locale, info, img, show, orderingEnabled } = useSite();
   const { setLocale } = useI18n();
   const stage = useStage();
   const act = useAct();
-  const [here, setHere] = useState("top");
+  const here = useHere();
   const [up, setUp] = useState(true);
   const [open, setOpen] = useState(false);
   const [hours, setHours] = useState(false);
@@ -30,7 +31,6 @@ export default function Header() {
   const burger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const els = [...document.querySelectorAll<HTMLElement>("[data-stop]")];
     let raf = 0;
     let last = window.scrollY;
     const f = () => {
@@ -40,9 +40,6 @@ export default function Header() {
         setUp(y < last);
         last = y;
       }
-      let cur = "top";
-      for (const e of els) if (e.getBoundingClientRect().top <= 90) cur = e.id;
-      setHere(cur);
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(f); };
     f();
@@ -51,7 +48,7 @@ export default function Header() {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", on);
     };
-  }, [orderingEnabled, content.sections]);
+  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -77,7 +74,7 @@ export default function Header() {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") return close();
       if (e.key !== "Tab") return;
-      const f = [...(root.current?.querySelectorAll<HTMLElement>("[data-open] a, [data-open] button, [data-burger]") ?? [])];
+      const f = [...(root.current?.querySelectorAll<HTMLElement>("[data-sheet] a, [data-sheet] button, [data-burger]") ?? [])];
       if (!f.length) return;
       const i = f.indexOf(document.activeElement as HTMLElement);
       e.preventDefault();
@@ -111,7 +108,7 @@ export default function Header() {
             <motion.div key="dim" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="fixed inset-0 z-[48] bg-night/60" aria-hidden="true" />
             <motion.div
               key="sheet"
-              data-open=""
+              data-sheet=""
               role="dialog"
               aria-modal="true"
               aria-label={tx("nav.open")}
@@ -172,7 +169,8 @@ export default function Header() {
       </AnimatePresence>
 
       <header
-        className="pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-50 flex h-14 items-center justify-end gap-1.5 p-1.5 transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] md:left-auto md:right-[clamp(1rem,3.4vw,3rem)] md:top-2.5 md:w-[26rem]"
+        data-open={open || undefined}
+        className="site-head pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-50 flex h-14 items-center justify-end gap-1.5 p-1.5 transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] md:left-auto md:right-[clamp(1rem,3.4vw,3rem)] md:top-2.5 md:w-[26rem]"
         style={{ transform: hidden ? "translateY(-150%)" : "none" }}
         inert={hidden || undefined}
       >
@@ -213,7 +211,7 @@ export default function Header() {
           onClick={() => (open ? close() : reveal())}
           aria-expanded={open}
           aria-label={open ? tx("nav.close") : `${tx("nav.open")}, ${tx("nav.lang")}: ${LOCALE_META[locale].native}`}
-          className={`pointer-events-auto relative flex h-11 items-center gap-2.5 rounded-[0.85rem] px-3.5 font-bold text-white transition-[background-color,opacity,transform] duration-500 ${mode === "menu" ? "bg-ink" : "bg-white/15 backdrop-blur-md"}`}
+          className={`pointer-events-auto relative flex h-11 items-center gap-2.5 rounded-[0.85rem] px-3.5 font-bold text-white transition-[background-color,opacity,transform] duration-500 ${mode === "menu" ? "bg-ink" : "bg-white/20"}`}
           style={{ opacity: stage.ready ? 1 : 0, transform: stage.ready ? "none" : "translateY(-60px)" }}
         >
           <AnimatePresence initial={false} mode="popLayout">

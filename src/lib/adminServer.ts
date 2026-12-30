@@ -1,6 +1,8 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { SUPABASE_URL } from "./supabaseConfig";
+import { timingSafeEqual, createHash } from "node:crypto";
+import { demoFetch } from "./demo/rest";
+import { DEMO, SUPABASE_URL } from "./supabaseConfig";
 
 /**
  * Pomocnicy TYLKO serwerowi (route handlers).
@@ -8,6 +10,17 @@ import { SUPABASE_URL } from "./supabaseConfig";
  */
 
 export function adminClient(): SupabaseClient | null {
+  if (DEMO) {
+    const db = createClient("https://demo.invalid", "demo", { auth: { persistSession: false }, global: { fetch: demoFetch as typeof fetch } });
+    // zdjęcia z prywatnego magazynu podaje sama strona
+    const from = db.storage.from.bind(db.storage);
+    db.storage.from = (b: string) => {
+      const s = from(b);
+      s.getPublicUrl = (key: string) => ({ data: { publicUrl: `/api/demo/media/${key}` } });
+      return s;
+    };
+    return db;
+  }
   const url = SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
@@ -16,9 +29,16 @@ export function adminClient(): SupabaseClient | null {
 
 /** Zgodność z sekretem z ORDER_ADMIN_SECRET (chroni endpointy zaplecza). */
 export function isAuthorized(secret: string | null): boolean {
-  const expected = process.env.ORDER_ADMIN_SECRET;
-  return Boolean(expected) && secret === expected;
+  const expected = adminPassword();
+  if (!expected || !secret) return false;
+  const h = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(h(secret), h(expected)) || timingSafeEqual(h(secret), h(adminSession()));
 }
+
+/** Hasło panelu. Demo ma proste „123", bo nie ma tam prawdziwych danych; na żywo musi być ustawione na serwerze. */
+export const adminPassword = () => process.env.ORDER_ADMIN_SECRET || (DEMO ? "123" : "");
+/** Klucz sesji dla wejścia z Telegrama: panel nigdy nie dostaje wtedy samego hasła. */
+export const adminSession = () => createHash("sha256").update(`spabi-session:${adminPassword()}`).digest("hex");
 
 /**
  * Sekret SUPER PANELU dewelopera (/strx). Osobna zmienna DEV_PANEL_SECRET;

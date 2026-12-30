@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     text = String(b.text ?? "").trim().slice(0, 2000);
   }
   if (!text) return Response.json({ ok: false, error: "empty" }, { status: 400 });
-  if (!aiConfigured()) return Response.json({ ok: false, error: "no-ai" }, { status: 503 });
+  if (!(await aiConfigured())) return Response.json({ ok: false, error: "no-ai" }, { status: 503 });
   try {
     const a = await runAgent({ db, chatId: PANEL_CHAT, origin, text });
     return Response.json({ ok: true, heard, html: a.text, pending: a.pending });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useSite } from "@/lib/MenuProvider";
 import type { SectionId } from "@/content/model";
 import Toss from "./Toss";
@@ -38,13 +39,22 @@ function path(a: Tone, b: Tone): string[] {
 }
 
 function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone; children: React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  // strefa poza ekranem zatrzymuje swoje animacje: bateria i płynność zostają dla tego, co widać
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => el.toggleAttribute("data-idle", !e.isIntersecting), { rootMargin: "120px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const steps = from ? path(from, tone) : [];
   const h = steps.length ? `clamp(${steps.length * 1.4}rem, ${steps.length * 4.6}svh, ${steps.length * 2.5}rem)` : "0px";
   // ostatnia ćwiartka przejścia robi się przezroczysta i wyłania się faktura nowej strefy
   const stops = steps.map((c, i) => `${c} ${Math.round((i / (steps.length - 1)) * 78)}%`);
   return (
     // -1px tu i w przejściu: przy ułamkach pikseli między strefami nie prześwituje kreska
-    <div className={`zone zone-${tone} ${from ? "-mt-px" : ""}`}>
+    <div ref={root} className={`zone zone-${tone} ${from ? "-mt-px" : ""}`}>
       {steps.length > 0 && (
         <div aria-hidden="true" className="absolute inset-x-0 -top-px" style={{ height: h }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(${stops.join(",")}, transparent)` }} />
@@ -60,7 +70,7 @@ function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone
   );
 }
 
-export default function Flow(p: Record<Exclude<SectionId, "photos"> | "top" | "order" | "footer", React.ReactNode>) {
+export default function Flow(p: Record<Exclude<SectionId, "photos" | "chat" | "tips" | "cta"> | "top" | "order" | "footer", React.ReactNode>) {
   const { show, orderingEnabled } = useSite();
   const all: { id: string; tone: Tone; on: boolean; el: React.ReactNode }[] = [
     { id: "top", tone: "night", on: true, el: p.top },
@@ -70,6 +80,7 @@ export default function Flow(p: Record<Exclude<SectionId, "photos"> | "top" | "o
     { id: "hunger", tone: "basil", on: show("hunger"), el: p.hunger },
     { id: "contact", tone: "dough", on: show("contact"), el: p.contact },
     { id: "where", tone: "night", on: show("where"), el: p.where },
+    { id: "news", tone: "night", on: show("news"), el: p.news },
   ];
   const on = all.filter((x) => x.on);
   const last = on[on.length - 1].tone;

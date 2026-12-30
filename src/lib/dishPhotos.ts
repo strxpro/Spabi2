@@ -36,15 +36,30 @@ const BY_CAT: [RegExp, string][] = [
 export const dishSlug = (name: string) =>
   name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export type DishPhoto = { src: string; small: string; own: boolean };
+/** Szkło, deski i bułki: nie są okrągłe, więc nie dostają okrągłego cienia. */
+const ODD = new Set(
+  ("acqua-frizzante acqua amaro aperol-spritz aranciata birra-rossa birra bollicine bruciaculo caffe-americano caffe-corretto caffe campari-soda cappuccino cavallo-tig classico cola coppetta-vetro crodino gassosa " +
+    "grappa-barricata grappa-bianca lasagna-al-sugo-artigianale limoncino milano mirto nextburger octopus pig sambuca sfilatino smashburger sorbetto-al-limone tartufo-bianco te-freddo te tris vino-bianco vino-rosso").split(" ")
+);
+
+export type DishPhoto = { src: string; small: string; own: boolean; /** okrągły talerz */ round?: boolean };
 
 export function dishPhoto(it: MenuItem, cat: string): DishPhoto | null {
-  if (it.photo) return { src: it.photo, small: it.photo, own: true };
+  if (it.photo) {
+    // zdjęcie dobrane przez stronę (najbliższe danie albo złożona pizza) wygląda jak reszta karty, nie jak fotografia
+    const mine = it.photo.match(/^\/img\/dish\/([a-z0-9-]+?)(?:-s)?\.webp$/)?.[1];
+    if (mine) return { src: `${DIR}${mine}.webp`, small: `${DIR}${mine}-s.webp`, own: false, round: !ODD.has(mine) };
+    if (it.photo.includes("/auto-")) return { src: it.photo, small: it.photo, own: false, round: true };
+    return { src: it.photo, small: it.photo, own: true };
+  }
   if (/^(aggiunt|sostituz)/.test(cat)) return null;
   const s = dishSlug(it.name);
   const f = FILES.has(ALIAS[s] ?? s) ? (ALIAS[s] ?? s) : BY_CAT.find(([r]) => r.test(cat))?.[1];
-  return f ? { src: `${DIR}${f}.webp`, small: `${DIR}${f}-s.webp`, own: false } : null;
+  return f ? { src: `${DIR}${f}.webp`, small: `${DIR}${f}-s.webp`, own: false, round: !ODD.has(f) } : null;
 }
+
+/** Dania ze zdjęciem poglądowym (do dobierania zdjęcia nowym daniom). */
+export const hasFile = (slug: string) => FILES.has(ALIAS[slug] ?? slug) ? (ALIAS[slug] ?? slug) : null;
 
 /** Danie, które przedstawia całą grupę w menu. */
 export const GROUP_PHOTO = { start: `${DIR}taglierino-spabi`, pizza: `${DIR}bufalina`, kitchen: `${DIR}nextburger`, sweet: `${DIR}tiramisu`, drink: `${DIR}aperol-spritz` } as const;

@@ -131,13 +131,18 @@ summary,
   */
   .bitten {
     --r: 13px;
+    transition: --bite 0.28s var(--ease-chomp);
+  }
+  /* maska istnieje tylko podczas dotknięcia, w spoczynku przycisk nie kosztuje nic */
+  .bitten:active,
+  .bitten:hover,
+  .bitten[data-bite="1"] {
     -webkit-mask:
       radial-gradient(circle calc(var(--bite) * var(--r)) at calc(100% - 3px) 5px, #0000 97%, #000) no-repeat,
       radial-gradient(circle calc(var(--bite) * var(--r) * 0.8) at calc(100% - 17px) -2px, #0000 97%, #000) no-repeat,
       radial-gradient(circle calc(var(--bite) * var(--r) * 0.8) at calc(100% + 3px) 21px, #0000 97%, #000) no-repeat;
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
-    transition: --bite 0.28s var(--ease-chomp);
   }
   .bitten:active,
   .bitten[data-bite="1"] {
@@ -371,8 +376,16 @@ summary,
     background-size: 200% 100%;
   }
   @media (max-width: 767px) {
-    [data-bar] .corner-flag {
-      display: none !important;
+    /* pasek menu ma własny przycisk „=", więc nagłówek schodzi z drogi */
+    .site-head {
+      transition: transform 0.4s var(--ease-out-expo), opacity 0.2s;
+    }
+    [data-bar] .site-head:not([data-open]) {
+      transform: translateY(-150%) !important;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: transform 0.3s ease-in, opacity 0.2s, visibility 0s 0.3s;
     }
   }
   .flag-on::after {
@@ -483,6 +496,12 @@ summary,
   .table-shadow {
     filter: drop-shadow(0 7px 9px rgb(70 0 6 / 0.42));
   }
+  .print {
+    border: 0.34rem solid #fffdf9;
+    border-radius: 0.3rem;
+    background-color: #fffdf9;
+    box-shadow: 0 12px 20px -6px rgb(60 0 6 / 0.5);
+  }
   .cut {
     --cut: 0deg;
     -webkit-mask: conic-gradient(from 20deg, #0000 var(--cut), #000 0);
@@ -505,6 +524,17 @@ summary,
     left: 0;
     transform: translateX(-54%);
     animation: pan 9s ease-in-out infinite alternate;
+  }
+  /* cień okrągłego talerza bez filtra: przy długiej liście telefon nie musi liczyć rozmycia każdego zdjęcia */
+  .dish-round {
+    border-radius: 50%;
+    box-shadow: 0 5px 9px -2px rgb(70 24 12 / 0.3);
+  }
+  /* strefa poza ekranem: wszystkie jej animacje czekają (site/Flow.tsx) */
+  .zone[data-idle] *,
+  .zone[data-idle] *::before,
+  .zone[data-idle] *::after {
+    animation-play-state: paused !important;
   }
   .dish-shadow {
     filter: drop-shadow(0 5px 7px rgb(70 24 12 / 0.24));
@@ -628,6 +658,40 @@ summary,
   0% { transform: translateY(0) scale(0.6); opacity: 0; }
   25% { opacity: 1; }
   100% { transform: translateY(-46px) scale(1); opacity: 0; }
+}
+
+/* asystent (site/Corner.tsx, site/Chat.tsx) */
+.wink {
+  transform-origin: 50% 49%;
+  transform-box: view-box;
+  animation: wink 5.2s 1s infinite;
+}
+.wink-now {
+  animation-duration: 1.7s;
+}
+.word {
+  animation: word 0.42s ease-out backwards;
+}
+.pop {
+  transform-origin: 100% 100%;
+  animation: pop 0.42s var(--ease-chomp) backwards;
+}
+.hop {
+  animation: hop 0.95s ease-in-out infinite;
+}
+@keyframes wink {
+  0%, 93%, 100% { transform: none; }
+  96.5% { transform: scaleY(0.08); }
+}
+@keyframes word {
+  from { opacity: 0; filter: blur(3px); }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.5); }
+}
+@keyframes hop {
+  0%, 55%, 100% { transform: none; opacity: 0.45; }
+  25% { transform: translateY(-6px); opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

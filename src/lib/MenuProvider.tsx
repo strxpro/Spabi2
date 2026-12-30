@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { applyHours } from "./openingHours";
 import { FALLBACK, toState, type SiteState } from "./site";
 import { supabase } from "./supabase";
+import { DEMO } from "./supabaseConfig";
 
 /**
  * Jedno źródło danych strony: menu, przełączniki i treści z bazy.
@@ -18,12 +19,41 @@ import { supabase } from "./supabase";
 
 const Ctx = createContext<SiteState>(FALLBACK);
 
+/** Demo nie ma bazy z podglądem na żywo, więc widoczna karta pyta serwer co kilka sekund (zwykle dostaje puste 304). */
+function pollLive(set: (s: SiteState) => void) {
+  let etag = "";
+  let dead = false;
+  const ask = async () => {
+    if (document.hidden) return;
+    const r = await fetch("/api/live", { headers: etag ? { "if-none-match": etag } : {}, cache: "no-store" }).catch(() => null);
+    if (dead || !r || r.status !== 200) return;
+    const first = !etag;
+    etag = r.headers.get("etag") ?? "";
+    const s = (await r.json().catch(() => null)) as SiteState | null;
+    // pierwsza odpowiedź to zwykle to samo, co przyszło z serwerem: nie przerysowujemy strony bez potrzeby
+    if (s && !dead && !(first && !s.gate && etag === sessionStorage.getItem("spabi-live"))) set(s);
+    try {
+      sessionStorage.setItem("spabi-live", etag);
+    } catch {}
+  };
+  const t = setInterval(ask, 5000);
+  const now = () => void ask();
+  document.addEventListener("visibilitychange", now);
+  window.addEventListener("spabi-live", now);
+  return () => {
+    dead = true;
+    clearInterval(t);
+    document.removeEventListener("visibilitychange", now);
+    window.removeEventListener("spabi-live", now);
+  };
+}
+
 export function MenuProvider({ initial, children }: { initial?: SiteState; children: React.ReactNode }) {
   const [state, setState] = useState<SiteState>(initial ?? FALLBACK);
 
   useEffect(() => {
     const db = supabase;
-    if (!db) return;
+    if (!db) return DEMO ? pollLive(setState) : undefined;
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {

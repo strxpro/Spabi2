@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useSite } from "@/lib/MenuProvider";
+import Banner from "./Banner";
 import { Next, StatusLine, useAct } from "./bits";
 import { useStage } from "./Stage";
 import Stars from "./Stars";
@@ -153,6 +154,9 @@ export default function Hero() {
       <div aria-hidden="true" className="pointer-events-none absolute bottom-[9svh] left-0 z-[10] h-[26svh] w-[70vw] mix-blend-screen md:w-[44vw]" style={{ background: "radial-gradient(ellipse 50% 42% at 50% 62%, rgb(255 226 170 / .5), rgb(255 190 110 / .16) 55%, transparent 72%)", opacity: 0, animation: ready ? "drive 15s 7s linear infinite" : "none" }} />
       {/* ulica gaśnie w czerń, na niej leżą przyciski */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[30svh] bg-gradient-to-t from-night via-night/75 to-transparent" />
+      <div className="absolute inset-x-0 bottom-[calc(5.9rem+env(safe-area-inset-bottom))] z-20 mx-auto w-[min(calc(100vw-2.5rem),30rem)] [perspective:700px] md:bottom-[7rem]">
+        <Banner on={ready} className="w-full" />
+      </div>
       <div
         className="absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[min(calc(100vw-2.5rem),30rem)] gap-2.5 md:bottom-10"
         style={{ opacity: ready ? 1 : 0, transform: ready ? "none" : "translateY(60px)", transition: "opacity .5s 1s, transform .9s 1s cubic-bezier(.16,1,.3,1)" }}

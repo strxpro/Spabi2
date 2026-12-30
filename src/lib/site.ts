@@ -6,7 +6,7 @@ import { MENU as STATIC_MENU, type MenuCategory, type MenuItem } from "./menuDat
 export type DbCat = { id: string; title: string; kicker: string | null; footnote: string | null; sort: number };
 export type DbItem = {
   id: number; category_id: string; name: string; ing: string[] | null; price: string | null; note: string | null;
-  slug: string | null; sort: number; allergens: number[] | null; hidden?: boolean | null; photo_url?: string | null;
+  slug: string | null; sort: number; allergens: number[] | null; hidden?: boolean | null; photo_url?: string | null; tag?: string | null; old_price?: string | null;
 };
 export type DbSetting = { key: string; value: unknown };
 
@@ -44,6 +44,9 @@ export function toMenu(cats: DbCat[], items: DbItem[]): MenuCategory[] {
       slug: it.slug ?? undefined,
       allergens: it.allergens ?? undefined,
       photo: it.photo_url ?? undefined,
+      id: it.id,
+      tag: it.tag === "new" || it.tag === "offer" ? it.tag : undefined,
+      oldPrice: it.tag === "offer" ? (it.old_price ?? undefined) : undefined,
     });
     by.set(it.category_id, list);
   }

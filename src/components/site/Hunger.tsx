@@ -274,7 +274,7 @@ function Plate({ line, n, on }: { line: Line; n: number; on: boolean }) {
   if (!src) return <span className="text-center font-bold text-red">{line.qty}</span>;
   return (
     <span className="relative block h-[3.4rem] w-[3.4rem]">
-      <motion.img src={src} alt="" width={54} height={54} className={`dish-shadow h-full w-full ${f?.own ? "rounded-xl object-cover" : "object-contain"}`} initial={{ scale: 0.3, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 17, delay: 0.3 + n * 0.09 }} />
+      <motion.img src={src} alt="" width={54} height={54} className={`${f?.round ? "dish-round" : ""} h-full w-full ${f?.own ? "rounded-xl object-cover" : "object-contain"}`} initial={{ scale: 0.3, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 17, delay: 0.3 + n * 0.09 }} />
       <span className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[0.78rem] font-bold tabular-nums text-white">{line.qty}</span>
     </span>
   );

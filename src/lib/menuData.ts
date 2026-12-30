@@ -7,6 +7,10 @@
  */
 
 export interface MenuItem {
+  id?: number;
+  /** „nowość" albo „okazja", ustawiane w panelu */
+  tag?: "new" | "offer";
+  oldPrice?: string;
   name: string;
   /** tokeny składników → opis w aktywnym języku (ingredientsText) */
   ing?: string[];
