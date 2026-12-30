@@ -114,25 +114,42 @@ export type AgentResult = {
   items?: PlanItem[];
 };
 
-/** Porównanie prośby z planem. Zwraca, czego brakuje albo co się nie zgadza (pusta lista = dobrze). */
-async function review(db: SupabaseClient, ask: string, plan: PlannedCall[]): Promise<string[]> {
+const json = async (system: string, user: string, maxTokens: number): Promise<Record<string, unknown>> => {
+  const r = await chat({ kind: "text", temperature: 0, maxTokens, messages: [{ role: "system", content: system }, { role: "user", content: user }] });
+  const m = (r.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").match(/\{[\s\S]*\}/);
+  return m ? (JSON.parse(m[0]) as Record<string, unknown>) : {};
+};
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : []);
+
+/** Długa prośba (zwykle podyktowana jednym tchem) → ponumerowana lista pojedynczych rzeczy do zrobienia. */
+async function splitAsk(ask: string): Promise<string[]> {
+  try {
+    const j = await json(
+      'Il titolare di una pizzeria detta tante richieste insieme, spesso senza punteggiatura. Separale in richieste singole, UNA cosa ciascuna, nell\'ordine in cui le dice, con tutti i dettagli detti (nomi, prezzi, ingredienti, giorni, ore). Non aggiungere, non riassumere, non saltare niente: prezzi, piatti nuovi, piatti da nascondere, offerte, orari, cartelli o avvisi sul sito, e-mail ai clienti, riepiloghi, blocco del sito, testi. Scrivi in italiano. Rispondi solo con JSON: {"richieste":["…"]}',
+      ask.slice(0, 6000),
+      2500
+    );
+    return strings(j.richieste).slice(0, 40);
+  } catch (e) {
+    console.error("[bot] podział", e);
+    return [];
+  }
+}
+
+/** Punkt po punkcie: czego w planie brakuje i co się nie zgadza. */
+async function review(db: SupabaseClient, asks: string[], plan: PlannedCall[]): Promise<{ missing: string[]; wrong: string[] }> {
   try {
     const lines = (await previewCalls(db, plan)).join("\n").replace(/<[^>]+>/g, "");
-    const r = await chat({
-      kind: "text",
-      temperature: 0,
-      maxTokens: 1500,
-      messages: [
-        { role: "system", content: 'Confronti la richiesta del titolare di una pizzeria con la lista di modifiche preparata. Segnala SOLO errori certi: una cosa richiesta che manca nella lista, un prezzo o un nome diverso da quello detto, un piatto scambiato con un altro. Un prezzo mai detto dal titolare non è un errore. Rispondi solo con JSON: {"errori":["…"]}. Se tutto corrisponde: {"errori":[]}.' },
-        { role: "user", content: `RICHIESTA:\n${ask.slice(0, 6000)}\n\nLISTA PREPARATA:\n${lines.slice(0, 6000)}` },
-      ],
-    });
-    const m = (r.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").match(/\{[\s\S]*\}/);
-    const j = m ? (JSON.parse(m[0]) as { errori?: unknown }) : {};
-    return Array.isArray(j.errori) ? j.errori.filter((x): x is string => typeof x === "string" && x.trim() !== "").slice(0, 12) : [];
+    const j = await json(
+      'Controlli il lavoro di un assistente. Hai le RICHIESTE numerate del titolare e la LISTA delle modifiche preparate. Passa le richieste una per una e cerca ciascuna nella lista. Rispondi solo con JSON: {"mancano":[numeri delle richieste che nella lista non ci sono],"sbagliate":["descrizione breve"]}. In "sbagliate" metti solo errori certi: prezzo, nome, giorno o ora diversi da quelli detti, o un piatto scambiato con un altro. Un prezzo che il titolare non ha detto non è un errore.',
+      `RICHIESTE:\n${asks.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nLISTA:\n${lines.slice(0, 7000)}`,
+      2000
+    );
+    const missing = (Array.isArray(j.mancano) ? j.mancano : []).map((n) => asks[Number(n) - 1]).filter(Boolean);
+    return { missing, wrong: strings(j.sbagliate).slice(0, 10) };
   } catch (e) {
     console.error("[bot] kontrola", e);
-    return [];
+    return { missing: [], wrong: [] };
   }
 }
 
@@ -234,6 +251,9 @@ export async function runAgent(opts: {
     text = `${opts.text}\n[CONTENUTO DELLA FOTO: ${seen}]`;
   }
   messages.push({ role: "user", content: text });
+  // głosówka z wieloma rzeczami naraz: najpierw lista, potem praca według listy
+  const asks = opts.text.length > 70 ? await splitAsk(text) : [];
+  if (asks.length > 1) messages.push({ role: "system", content: `Il messaggio contiene ${asks.length} richieste separate:\n${asks.map((x, i) => `${i + 1}. ${x}`).join("\n")}\nPreparale TUTTE con gli strumenti, nessuna esclusa, prima di rispondere.` });
   await db.from("bot_messages").insert({ chat_id: chatId, role: "user", content: text, meta: { ...opts.meta, show: opts.text.replace(/\[FOTO:[^\]]*\]\s*/g, "").trim() } });
 
   const ctx: ToolCtx = { db, chatId, origin: opts.origin };
@@ -276,16 +296,19 @@ export async function runAgent(opts: {
   };
   await work();
 
-  // długa prośba: drugi, świeży rzut oka porównuje ją z planem, zanim zobaczy go właściciel
-  if (plan.length && opts.text.length > 70) {
-    const wrong = await review(db, text, plan);
-    if (wrong.length) {
-      const first = plan;
+  // drugi, świeży rzut oka porównuje prośbę z planem, zanim zobaczy go właściciel
+  for (let round = 0; round < 2 && plan.length && asks.length > 1; round++) {
+    const { missing, wrong } = await review(db, asks, plan);
+    if (!missing.length && !wrong.length) break;
+    const first = plan;
+    if (wrong.length && !round) {
       plan = [];
-      messages.push({ role: "system", content: `CONTROLLO: nel piano preparato ci sono questi problemi:\n${wrong.map((w) => `• ${w}`).join("\n")}\nRifai ADESSO il piano COMPLETO (tutte le modifiche, anche quelle già giuste) chiamando di nuovo gli strumenti.` });
-      await work().catch((e) => console.error("[bot] poprawka", e));
-      if (!plan.length) plan = first;
-    }
+      messages.push({ role: "system", content: `CONTROLLO: nel piano ci sono errori:\n${[...wrong, ...missing.map((m) => `manca: ${m}`)].map((w) => `• ${w}`).join("\n")}\nRifai ADESSO il piano COMPLETO (tutte le ${asks.length} richieste, anche quelle già giuste) chiamando di nuovo gli strumenti.` });
+    } else if (missing.length) {
+      messages.push({ role: "system", content: `CONTROLLO: nel piano mancano queste richieste:\n${missing.map((m) => `• ${m}`).join("\n")}\nPrepara ADESSO SOLO queste, chiamando gli strumenti giusti. Le altre sono già a posto, non ripeterle.` });
+    } else break;
+    await work().catch((e) => console.error("[bot] poprawka", e));
+    if (!plan.length) plan = first;
   }
 
   if (plan.length) {

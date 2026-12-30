@@ -39,7 +39,7 @@ const ASK: [string, RegExp][] = [
   ["dog", /\bcan[ei]\b|cagn|\bpies|\bps(a|em|y)\b|piesk|\bdogs?\b|perro|chien|hund/],
   ["pay", /carta|carte|pagament|\bpag(o|a|are)|bancomat|platno|kart[aą]|zaplac|\bcards?\b|\bpay|cash|tarjeta|efectivo|payer|especes|karte zahl|bezahl|bargeld/],
   ["wifi", /wi-?fi|internet|password|haslo|contrasena|mot de passe|passwort/],
-  ["veg", /vegetar|vegan|wegetar|wegan|senza carne|bez mies|without meat|no meat|sin carne|sans viande|ohne fleisch|vegetal/],
+  ["veg", /vegetar|vegan|wegetar|wegan|vegetal|(senza|non mangi\w*( la)?) carne|(bez|nie je\w*) mies|(without|no|not eat|don.?t eat|doesn.?t eat) meat|(sin|no com\w*) carne|(sans|pas de|mange\w* pas( de)?) viande|(ohne|kein) fleisch/],
   ["fish", /pesce|\bmare\b|ryb|owoce morza|\bfish|seafood|pescad|marisc|poisson|fruits de mer|fisch|meeres/],
   ["meat", /\bcarne|bistecc|mies|stek|\bmeat|steak|viande|fleisch/],
   ["hot", /piccant|ostr[eayi]|pikant|spicy|\bhot\b|picante|epice|pique|scharf/],
@@ -79,7 +79,9 @@ export function findDishes(s: SiteState, q: string, max = 26): Hit[] {
       if (ask.has("hot") && isHot(h.c, h.it)) n += 4;
       if (ask.has("fish") && isFish(h.c, h.it) && food(h)) n += 3;
       if (ask.has("meat") && isMeat(h.c, h.it) && food(h)) n += 3;
-      if (ask.has("veg")) n = food(h) && !isMeat(h.c, h.it) && !isFish(h.c, h.it) && !/^(dessert|contorn)/.test(h.c.id) ? n + 3 : 0;
+      // „ja bez mięsa, mąż na ostro": dania dla obojga, nie tylko dla pierwszej osoby
+      const other = (ask.has("hot") && isHot(h.c, h.it)) || (ask.has("fish") && isFish(h.c, h.it) && food(h));
+      if (ask.has("veg") && !other) n = food(h) && !isMeat(h.c, h.it) && !isFish(h.c, h.it) && !/^(dessert|contorn)/.test(h.c.id) ? n + 3 : 0;
       if (ask.has("cheap") && food(h) && (firstPrice(h.it.price) ?? 99) <= 9) n += 2;
       if ((ask.has("pick") || ask.has("people")) && food(h) && /^(pizz|antip|burger|panin|focacc)/.test(h.c.id)) n += 0.8;
       return { h: { ...h, exact }, n };
@@ -87,6 +89,10 @@ export function findDishes(s: SiteState, q: string, max = 26): Hit[] {
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n)
     .map((x) => x.h);
+  if (ask.has("veg") && (ask.has("hot") || ask.has("fish"))) {
+    const green = list.filter((h) => !isMeat(h.c, h.it) && !isFish(h.c, h.it));
+    return [...green.slice(0, 14), ...list.filter((h) => !green.includes(h)).slice(0, 12)];
+  }
   // po kilka z każdej kategorii, żeby wybór nie był samymi pizzami
   if (list.length <= max) return list;
   const out: Hit[] = [];
@@ -107,7 +113,7 @@ const card = (h: Hit, l: Locale): DishCard => ({
 
 const line = (h: Hit, l: Locale) => {
   const a = effectiveAllergens(h.it.allergens, { name: h.it.name, ing: h.it.ing, categoryId: h.c.id, categoryTitle: h.c.title }).filter((n) => ALLERGEN_NAMES[n]);
-  return `- ${itemName(h.it.name, l, h.c.id)} | ${h.it.price ? euroPrice(h.it.price) : "?"} | ${ingredientsText(h.it.ing, l) || "-"} | ${catTitle(h.c.id, l, h.c.title)} | ${a.length ? a.map((n) => ALLERGEN_NAMES[n][l]).join(", ") : "allergeni non indicati"}${h.it.tag === "new" ? " | NOVITÀ" : h.it.tag === "offer" ? ` | OFFERTA${h.it.oldPrice ? ` (prima € ${h.it.oldPrice})` : ""}` : ""}`;
+  return `- ${itemName(h.it.name, l, h.c.id)} | ${h.it.price ? euroPrice(h.it.price) : "?"} | ${ingredientsText(h.it.ing, l) || "-"} | ${catTitle(h.c.id, l, h.c.title)} | ${DRINK.test(h.c.id) ? "" : !isMeat(h.c, h.it) && !isFish(h.c, h.it) ? "SENZA CARNE E PESCE, " : isMeat(h.c, h.it) ? "con carne, " : "con pesce, "}${isHot(h.c, h.it) ? "PICCANTE, " : ""}allergeni: ${a.length ? a.map((n) => ALLERGEN_NAMES[n][l]).join(", ") : "non indicati"}${h.it.tag === "new" ? " | NOVITÀ" : h.it.tag === "offer" ? ` | OFFERTA${h.it.oldPrice ? ` (prima € ${h.it.oldPrice})` : ""}` : ""}`;
 };
 
 const DAY = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
@@ -134,6 +140,7 @@ function prompt(s: SiteState, l: Locale, dishes: Hit[], where: string) {
 Rispondi SEMPRE in ${LANG[l]}, dando del tu, anche se i dati sotto sono in italiano. Se l'ospite scrive in un'altra lingua, rispondi in quella.
 
 Stile: 1-3 frasi brevi, calde e concrete, al massimo 55 parole. Niente elenchi, niente Markdown, niente emoji.
+Se la domanda riguarda più persone con gusti diversi, proponi un piatto per ciascuna. Rispondi a tutte le parti della domanda.
 Quando consigli, scegli da 1 a 3 piatti dalla lista qui sotto e scrivi il nome ESATTAMENTE come nella lista: il sito mostra da solo foto e prezzo.
 Usa solo i dati qui sotto. Se qualcosa non c'è, dillo e invita a chiamare. Non inventare piatti, prezzi, sconti, tempi o ingredienti.
 Allergie e intolleranze: di' cosa indica la carta e aggiungi sempre che bisogna confermarlo con il personale, perché in cucina ci sono tracce. Non dire mai che un piatto è sicuro.
@@ -145,7 +152,7 @@ L'ospite sta guardando la sezione: ${where}.
 DATI DEL LOCALE
 ${facts(s, l)}
 
-PIATTI UTILI PER QUESTA DOMANDA (nome | prezzo | ingredienti | categoria | allergeni)
+PIATTI UTILI PER QUESTA DOMANDA (nome | prezzo | ingredienti | categoria | tipo e allergeni)
 ${dishes.map((h) => line(h, l)).join("\n") || "(nessuno in particolare)"}`;
 }
 
