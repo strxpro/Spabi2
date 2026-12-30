@@ -156,17 +156,23 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
     return give(shape(all, q), 200, all.length);
   }
   const body = init?.body ? (JSON.parse(String(init.body)) as Row | Row[]) : [];
+  /** Zmiana właściciela (karta, treści, ustawienia), a nie ruch gości: to jej kopia jest najcenniejsza. */
+  const own = /^(menu_items|menu_categories|site_settings)$/.test(table) && ![body].flat().some((r) => r.key === "report_last");
+  const change = <T,>(f: (s: State) => T) => writeState((s) => {
+    if (own) s.own = (s.own ?? 0) + 1;
+    return f(s);
+  });
   if (method === "POST") {
-    const r = await writeState((s) => structuredClone(insert(s, table, [body].flat(), q, prefer.includes("merge-duplicates"), prefer.includes("ignore-duplicates"))));
+    const r = await change((s) => structuredClone(insert(s, table, [body].flat(), q, prefer.includes("merge-duplicates"), prefer.includes("ignore-duplicates"))));
     if (r === "conflict") return json({ code: "23505", message: "duplicate key value" }, 409);
     return back ? give(shape(r, q), 201) : json(undefined, 201);
   }
   if (method === "PATCH") {
-    const r = await writeState((s) => structuredClone(pick(s.t[table] ?? [], q).map((x) => Object.assign(x, body))));
+    const r = await change((s) => structuredClone(pick(s.t[table] ?? [], q).map((x) => Object.assign(x, body))));
     return back ? give(shape(r, q), 200) : json(undefined, 204);
   }
   if (method === "DELETE") {
-    const r = await writeState((s) => {
+    const r = await change((s) => {
       const gone = pick(s.t[table] ?? [], q);
       s.t[table] = (s.t[table] ?? []).filter((x) => !gone.includes(x));
       return structuredClone(gone);

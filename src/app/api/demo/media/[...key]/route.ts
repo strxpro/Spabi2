@@ -7,5 +7,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ key: strin
   if (!DEMO || key.includes("..")) return new Response(null, { status: 404 });
   const f = await getFile(key);
   if (!f) return new Response(null, { status: 404 });
-  return new Response(f.body, { headers: { "content-type": f.type, "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+  return new Response(f.body, { headers: { "content-type": f.type, "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable", "x-content-type-options": "nosniff" } });
 }

@@ -1,5 +1,5 @@
 import { effectiveAllergens } from "./allergens";
-import { DRINK, firstPrice, isMeat } from "./dietary";
+import { DRINK, firstPrice, isFish, isMeat } from "./dietary";
 import type { MenuCategory, MenuItem } from "./menuData";
 
 /**
@@ -7,19 +7,22 @@ import type { MenuCategory, MenuItem } from "./menuData";
  * więc nigdy nie poleci dania, którego dziś nie ma.
  */
 export type Who = "solo" | "pair" | "family";
-export type Line = { cat: string; item: MenuItem; qty: number };
+/** Na co jest ochota. „veg" to też bez ryb. */
+export type Taste = "any" | "pizza" | "meat" | "fish" | "veg";
+export type Pick = { cat: string; item: MenuItem };
+export type Line = Pick & { qty: number; /** czym można zastąpić to jedno danie */ alts: Pick[] };
 export type Plan = { lines: Line[]; people: number; sum: number };
 
 export const PEOPLE: Record<Who, number> = { solo: 1, pair: 2, family: 4 };
 
 const KIDS = /margherita|patatosa|gormiti|cotoletta di pollo|nuggets/i;
 
-export function plan(menu: MenuCategory[], level: number, who: Who, f: { noMeat: boolean; noMilk: boolean }, seed: number): Plan {
+export function plan(menu: MenuCategory[], level: number, who: Who, f: { taste: Taste; noMilk: boolean }, seed: number, swaps: number[] = []): Plan {
   const n = PEOPLE[who];
   const ok = (cat: MenuCategory, it: MenuItem) => {
     if (firstPrice(it.price) === null) return false;
     if (DRINK.test(cat.id)) return true;
-    if (f.noMeat && isMeat(cat, it)) return false;
+    if (f.taste === "veg" && (isMeat(cat, it) || isFish(cat, it))) return false;
     if (f.noMilk) {
       // bez podanych alergenów nie zgadujemy: takie danie odpada
       if (!it.allergens?.length) return false;
@@ -34,19 +37,45 @@ export function plan(menu: MenuCategory[], level: number, who: Who, f: { noMeat:
 
   const lines: Line[] = [];
   let salt = 0;
-  const add = (src: { cat: string; item: MenuItem }[], qty = 1) => {
+  const add = (src: Pick[], qty = 1) => {
     const free = src.filter((s) => !lines.some((l) => l.item.name === s.item.name && l.cat === s.cat));
     if (!free.length) return false;
     salt++;
     const pick = free[(seed * 11 + salt * 5 + seed * salt) % free.length];
-    lines.push({ ...pick, qty });
+    lines.push({ ...pick, qty, alts: free });
     return true;
   };
 
   const share = Math.ceil(n / 2);
-  const bites = () => pool(["sfiziosita-fritte"]);
-  const starters = () => pool(["antipasti-terra", "antipasti-mare", "antipasti-di-mare"]);
-  const mains = (l: number) =>
+  const fits = (cat: string, re: (c: MenuCategory, it: MenuItem) => boolean) => (p: Pick) => cat.split(" ").includes(p.cat) && re({ id: p.cat, title: "", items: [] }, p.item);
+  const every = () => pool(menu.map((c) => c.id));
+  /** Przekąski i przystawki też pod ochotę, o ile jest z czego wybrać. */
+  const lean = (list: Pick[]) => {
+    const w = f.taste === "meat" || f.taste === "fish" ? list.filter((p) => fits(p.cat, f.taste === "meat" ? isMeat : isFish)(p)) : [];
+    return w.length ? w : list;
+  };
+  const bites = () => lean(pool(["sfiziosita-fritte"]));
+  const starters = () => lean(pool(["antipasti-terra", "antipasti-mare", "antipasti-di-mare"]));
+  /** Ochota na coś konkretnego: przy małym głodzie tańsze dania, przy dużym cała karta. */
+  const wish = (l: number): Pick[] => {
+    const cheap = (list: Pick[]) => (l > 2 ? list : list.filter((p) => firstPrice(p.item.price)! <= 12));
+    const pizze = "pizze-classiche pizze-bianche pizze-speciali calzoni";
+    const list =
+      f.taste === "pizza"
+        ? every().filter(fits(l === 2 ? "pizze-classiche" : l === 3 ? "pizze-classiche pizze-bianche calzoni" : pizze, () => true))
+        : f.taste === "meat"
+          ? every().filter(fits(l === 2 ? "carni-fritte pizze-classiche focacce" : "carni-classiche carni-speciali carni-fritte", isMeat))
+          : f.taste === "fish"
+            ? every().filter(fits(`${pizze} primi insalatone focacce`, isFish))
+            : [];
+    const some = cheap(list);
+    return some.length ? some : list;
+  };
+  const mains = (l: number): Pick[] => {
+    const w = wish(l);
+    return w.length ? w : usual(l);
+  };
+  const usual = (l: number) =>
     l === 2
       ? pool(["pizze-classiche", "focacce", "insalatone"], 12)
       : l === 3
@@ -78,6 +107,15 @@ export function plan(menu: MenuCategory[], level: number, who: Who, f: { noMeat:
     add(pool(["bevande"], 9, /cola|fanta|sprite|tè/i), 2);
   } else if (who === "pair") add(pool(seed % 2 ? ["vini-bianchi", "vini-rossi"] : ["birre-artigianali"]), 2);
   else add(pool(level <= 2 ? ["bevande"] : ["bevande", "birre"]), 1);
+
+  // „zmień tylko to danie": reszta zamówienia zostaje na miejscu
+  swaps.forEach((k, i) => {
+    const l = lines[i];
+    if (!k || !l) return;
+    const left = l.alts.filter((a) => a.item.name === l.item.name || !lines.some((o) => o.cat === a.cat && o.item.name === a.item.name));
+    const at = left.findIndex((a) => a.cat === l.cat && a.item.name === l.item.name);
+    Object.assign(l, left[(at + k) % left.length]);
+  });
 
   const sum = lines.reduce((s, l) => s + (firstPrice(l.item.price) ?? 0) * l.qty, 0);
   return { lines, people: n, sum };

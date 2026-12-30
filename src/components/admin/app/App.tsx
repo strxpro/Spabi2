@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Mark } from "@/components/site/Chat";
+import { DEMO } from "@/lib/supabaseConfig";
 import Assistant from "./Assistant";
 import Find from "./Find";
 import Menu from "./Menu";
@@ -115,6 +116,7 @@ function Shell({ secret, logout }: { secret: string; logout: () => void }) {
       api: async <T,>(path: string, body?: unknown, method?: string) => {
         const r = await fetch(path, { method: method ?? (body === undefined ? "GET" : "POST"), headers: { "x-admin-secret": secret, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" }).catch(() => null);
         if (r?.status === 401) out.current();
+        if (DEMO && r?.ok && body !== undefined) window.dispatchEvent(new Event("spabi-saved"));
         const j = (await r?.json().catch(() => null)) as (T & Json) | null;
         return j ?? ({ ok: false, error: "nessuna connessione" } as T & Json);
       },
@@ -123,6 +125,19 @@ function Shell({ secret, logout }: { secret: string; logout: () => void }) {
     }),
     [secret, show]
   );
+
+  // demo nie ma bazy: kopię danych trzyma ten telefon
+  useEffect(() => {
+    if (!DEMO) return;
+    let stop: (() => void) | undefined, dead = false;
+    void import("./keep").then((m) => {
+      if (!dead) stop = m.keep(secret, () => { setTo((x) => ({ ...x, n: x.n + 1 })); desk.say("Ho rimesso le tue modifiche"); });
+    });
+    return () => {
+      dead = true;
+      stop?.();
+    };
+  }, [secret, desk]);
 
   return (
     <DeskCtx.Provider value={desk}>

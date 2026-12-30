@@ -59,10 +59,12 @@ export default function DialSelect({
   value,
   onChange,
   searchPlaceholder = "Search…",
+  className = "field flex w-auto items-center gap-2",
 }: {
   value: DialCountry;
   onChange: (c: DialCountry) => void;
   searchPlaceholder?: string;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -110,7 +112,7 @@ export default function DialSelect({
         }}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="field flex w-auto items-center gap-2"
+        className={className}
       >
         <CountryFlag iso={value.iso} className="h-4 w-[21px] shrink-0 rounded-[2px]" />
         <span className="tabular-nums">{value.dial}</span>

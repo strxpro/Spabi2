@@ -136,8 +136,10 @@ export default function Chat({ at, here, home, tips, setTips, close, ping }: {
     const vv = window.visualViewport;
     const fit = () => {
       if (!vv || !phone) return;
-      p.style.top = `${vv.offsetTop + 8}px`;
-      p.style.height = `${vv.height - 16}px`;
+      const typing = vv.height < window.innerHeight - 140;
+      const h = typing ? vv.height - 12 : Math.min(vv.height - 90, Math.max(430, vv.height * 0.66));
+      p.style.top = `${vv.offsetTop + vv.height - h - 6}px`;
+      p.style.height = `${h}px`;
       down(false);
     };
     fit();
@@ -175,8 +177,27 @@ export default function Chat({ at, here, home, tips, setTips, close, ping }: {
     // przycisk jest teraz schowany pod ekranem, więc celujemy w miejsce, na które zaraz wróci
     const s: Spot = { x: Math.min(window.innerWidth, 78 * 16 + (window.innerWidth - 78 * 16) / 2) - 12 - (window.innerWidth >= 768 ? 24 : 0) - 56, y: window.innerHeight - 12 - 56, w: 56, h: 56, r: 17.6 };
     skin.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, fill: "both" });
+    p.previousElementSibling?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "both" });
     p.animate([{ clipPath: "inset(0px 0px 0px 0px round 26px)" }, { clipPath: small(s) }], { duration: 360, easing: "cubic-bezier(.5,0,.15,1)", fill: "both" }).onfinish = end;
   }, [close, home, small]);
+
+  /** Na telefonie okno można zsunąć palcem w dół za nagłówek. */
+  const grab = useRef<{ y: number; t: number } | null>(null);
+  const slip = (e: React.PointerEvent) => {
+    const p = box.current, g = grab.current;
+    if (!p || !g) return;
+    const d = Math.max(0, e.clientY - g.y);
+    p.style.transform = d > 4 ? `translate3d(0, ${d}px, 0)` : "";
+  };
+  const drop = (e: React.PointerEvent) => {
+    const p = box.current, g = grab.current;
+    grab.current = null;
+    if (!p || !g) return;
+    const d = Math.max(0, e.clientY - g.y), fast = d / Math.max(1, e.timeStamp - g.t) > 0.55 && d > 30;
+    p.style.transform = "";
+    if (d > 110 || fast) return leave();
+    if (d > 4 && !calm()) p.animate([{ transform: `translate3d(0, ${d}px, 0)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -235,9 +256,16 @@ export default function Chat({ at, here, home, tips, setTips, close, ping }: {
 
   return createPortal(
     <div data-chat="" role="dialog" aria-label={tx("chat.title")} className="fixed inset-0 z-[52] max-md:bg-night/0 md:pointer-events-none">
-      <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => leave()} className="absolute inset-0 cursor-default md:hidden" />
-      <div ref={box} className="dough pointer-events-auto absolute inset-x-2 bottom-2 top-2 flex flex-col overflow-hidden rounded-[26px] text-ink shadow-[0_30px_80px_-20px_rgb(20_4_6/0.6)] md:inset-x-auto md:bottom-3 md:right-[max(2.25rem,calc((100vw-78rem)/2+2.25rem))] md:top-auto md:h-[min(41rem,calc(100svh-1.5rem))] md:w-[25.5rem]">
-        <header className="flex flex-none items-center gap-3 bg-ink py-2.5 pl-4 pr-2.5 text-white">
+      <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => leave()} className="chat-dim absolute inset-0 cursor-default bg-night/30 md:hidden" />
+      <div ref={box} className="dough pointer-events-auto absolute inset-x-2 bottom-1.5 h-[66svh] flex flex-col overflow-hidden rounded-[26px] text-ink shadow-[0_30px_80px_-20px_rgb(20_4_6/0.6)] md:inset-x-auto md:bottom-3 md:right-[max(2.25rem,calc((100vw-78rem)/2+2.25rem))] md:top-auto md:h-[min(36rem,calc(100svh-6rem))] md:w-[24rem]">
+        <header
+          className="relative flex flex-none touch-none items-center gap-3 bg-ink pb-2.5 pl-4 pr-2.5 pt-3.5 text-white md:touch-auto md:pt-2.5"
+          onPointerDown={(e) => { if (e.pointerType !== "mouse" && !(e.target as Element).closest("button")) { grab.current = { y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture(e.pointerId); } }}
+          onPointerMove={slip}
+          onPointerUp={drop}
+          onPointerCancel={drop}
+        >
+          <span aria-hidden="true" className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-white/30 md:hidden" />
           <span className="grid h-11 w-11 flex-none place-items-center rounded-[0.85rem] bg-red [--eyes:var(--color-ink)]"><Mark className="h-7 w-7" wink={wait} /></span>
           <span className="min-w-0 flex-1">
             <span className="font-display block truncate text-[1.25rem]">{human ? tx("chat.staff") : tx("chat.title")}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import CountryFlag from "@/components/CountryFlag";
 import { LOCALES, LOCALE_FLAG, LOCALE_META, type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -16,7 +16,8 @@ import { useStage } from "./Stage";
  *  hero  → sam przycisk w rogu, niebo zostaje puste,
  *  menu  → ten sam przycisk obok kategorii, nic nie zasłania dań,
  *  reszta → z przycisku wysuwa się kapsuła z logo i „Menù"; znika przy czytaniu w dół, wraca przy ruchu w górę.
- * Pięć przycisków klienta czeka w panelu, który otwiera się kołem z tego samego miejsca.
+ * Pięć przycisków klienta czeka w panelu, który wysuwa się z prawej i zajmuje tylko część ekranu.
+ * Zamyka go dotknięcie strony obok albo odsunięcie palcem w bok.
  */
 export default function Header() {
   const { buttons, label, tx, locale, info, img, show, orderingEnabled } = useSite();
@@ -29,6 +30,7 @@ export default function Header() {
   const [hours, setHours] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
+  const pull = useDragControls();
 
   useEffect(() => {
     let raf = 0;
@@ -105,7 +107,7 @@ export default function Header() {
       <AnimatePresence>
         {open && (
           <>
-            <motion.div key="dim" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="fixed inset-0 z-[48] bg-night/60" aria-hidden="true" />
+            <motion.div key="dim" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="fixed inset-0 z-[48] bg-night/45" aria-hidden="true" />
             <motion.div
               key="sheet"
               data-sheet=""
@@ -113,23 +115,30 @@ export default function Header() {
               aria-modal="true"
               aria-label={tx("nav.open")}
               data-lenis-prevent=""
-              initial={{ clipPath: "circle(0% at calc(100% - 3rem) 2.4rem)" }}
-              animate={{ clipPath: "circle(150% at calc(100% - 3rem) 2.4rem)", transition: { duration: 0.62, ease: [0.3, 0, 0.1, 1] } }}
-              exit={{ clipPath: "circle(0% at calc(100% - 3rem) 2.4rem)", transition: { duration: 0.32, ease: [0.5, 0, 0.8, 0.4] } }}
-              className="zone-night fixed inset-y-0 right-0 z-[49] flex w-full flex-col overflow-y-auto overscroll-contain bg-ink px-[clamp(1.25rem,5vw,2.5rem)] pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 text-white md:w-[30rem]"
+              initial={{ x: "112%" }}
+              animate={{ x: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }}
+              exit={{ x: "112%", transition: { duration: 0.26, ease: [0.5, 0, 0.8, 0.4] } }}
+              drag="x"
+              dragControls={pull}
+              dragListener={false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={{ left: 0, right: 1 }}
+              dragDirectionLock
+              onPointerDown={(e: React.PointerEvent) => e.pointerType !== "mouse" && pull.start(e)}
+              onDragEnd={(_, i) => (i.offset.x > 90 || i.velocity.x > 420) && close()}
+              className="fixed right-2.5 top-2.5 z-[49] flex max-h-[calc(100dvh-1.25rem)] w-[min(19rem,80vw)] touch-pan-y flex-col overflow-y-auto overscroll-contain rounded-[1.4rem] bg-ink px-5 pb-2 pt-1.5 text-white shadow-[0_30px_70px_-20px_rgb(0_0_0/.7)] md:right-[clamp(1rem,3.4vw,3rem)] md:w-[22rem] md:px-6"
             >
-              <StatusLine className="h-8 text-[0.95rem] font-semibold md:mt-2" />
-              <ul className="my-auto py-8">
+              <StatusLine className="min-h-11 max-w-[calc(100%-3.6rem)] text-[0.92rem] font-semibold leading-tight" />
+              <ul className="pb-2 pt-3">
                 {list.map((b, i) => (
-                  <motion.li key={i} initial={{ opacity: 0, x: 34 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.14 + i * 0.045, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
+                  <motion.li key={i} initial={{ opacity: 0, x: 26 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.035, duration: 0.42, ease: [0.16, 1, 0.3, 1] }}>
                     <button
                       type="button"
                       onClick={(e) => press(b, e.currentTarget)}
                       aria-expanded={b.action === "hours" ? hours : undefined}
-                      className="group flex w-full items-center gap-4 py-2 text-left"
+                      className="group flex min-h-[3.3rem] w-full items-center gap-3 border-b border-white/12 py-1.5 text-left"
                     >
-                      <span className={`big pull min-w-0 flex-1 text-[clamp(2.5rem,12vw,3.7rem)] [font-stretch:76%] group-hover:text-pink group-hover:[font-stretch:98%] ${b.action === "menu" ? "text-pink" : ""}`}>{label(b)}</span>
-                      {b.action === "call" && <span className="text-[0.95rem] font-semibold opacity-75">{info.phone}</span>}
+                      <span className={`big pull min-w-0 flex-1 text-[clamp(1.55rem,7.4vw,2.1rem)] [font-stretch:80%] group-hover:text-pink ${b.action === "menu" ? "text-pink" : ""}`}>{label(b)}</span>
                       <Next className={`!h-4 !w-5 transition-transform duration-500 ${b.action === "hours" && hours ? "rotate-90" : ""}`} />
                     </button>
                     {b.action === "hours" && (
@@ -144,7 +153,7 @@ export default function Header() {
                   </motion.li>
                 ))}
               </ul>
-              <div role="group" aria-label={tx("nav.lang")} className="flex flex-none justify-between gap-1 border-t border-white/20 pt-3.5">
+              <div role="group" aria-label={tx("nav.lang")} className="flex flex-none justify-between">
                 {LOCALES.map((l: Locale) => (
                   <button
                     key={l}
@@ -154,11 +163,11 @@ export default function Header() {
                     aria-label={LOCALE_META[l].native}
                     aria-pressed={l === locale}
                     onClick={() => setLocale(l)}
-                    className="group relative grid h-16 flex-1 place-items-center"
+                    className="group relative grid h-14 flex-1 place-items-center"
                   >
                     {l === locale && <motion.span layoutId="lang-on" className="absolute bottom-0 h-1 w-7 rounded-full bg-pink" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
                     <span className={`flag block transition-transform duration-300 group-hover:-translate-y-1 ${l === locale ? "flag-on scale-110" : "opacity-80 group-hover:opacity-100"}`}>
-                      <CountryFlag iso={LOCALE_FLAG[l]} className="block h-[1.65rem] w-auto" />
+                      <CountryFlag iso={LOCALE_FLAG[l]} className="block h-[1.35rem] w-auto" />
                     </span>
                   </button>
                 ))}

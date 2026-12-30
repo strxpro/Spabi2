@@ -10,17 +10,17 @@ Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie p
 
 - **Ładowanie i przejście „Głodny…?"**: pizza znika kęs po kęsie, potem zjedzony zostaje cały ekran. Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
 - **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, nad dachem gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
-- **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w panelu (`site/Header.tsx`)
+- **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w karcie, która wysuwa się z boku; zamyka ją dotknięcie strony albo odsunięcie palcem (`site/Header.tsx`)
 - **Tło**: gwiazdy → sos → ciasto → bazylia → ciasto → gwiazdy. `site/Flow.tsx` sam liczy przejście między sąsiednimi sekcjami, także gdy którąś ukryjesz. Faktury leżą w `src/app/tex`
 - **Składniki w locie** w przejściach między kolorami, tam gdzie nie ma tekstu (`site/Toss.tsx`)
 - **Opis klienta** jak relacja w telefonie: pięć ujęć, które same idą dalej, a nad tekstem nakrywa się stół. Przytrzymanie zatrzymuje, palec przesuwa, słowa z podkreśleniem to przyciski (`site/Story.tsx`)
 - **Menu**: pięć talerzy = pięć grup, rozwijana lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz (`site/MenuSection.tsx`, `lib/dietary.ts`)
-- **„Ile masz głodu?"** układa zamówienie z żywego menu. Dopóki nikt nie dotknie suwaka, poziomy przenikają się same, a pizza znika kęs po kęsie (`site/PizzaBites.tsx`); dotknięcie, klawiatura albo pauza oddają ster gościowi (`site/Hunger.tsx`, `lib/hunger.ts`)
+- **„Ile masz głodu?"** układa zamówienie z żywego menu pod liczbę osób i ochotę (pizza, mięso, ryba, bez mięsa, bez mleka). Głód to kawałki pizzy, które znikają z talerza; można przesuwać suwak albo dotykać pizzy. Każde danie da się wymienić osobno, a dotknięte otwiera się w menu. Dopóki nikt nie dotknie, poziomy zmieniają się same (`site/Hunger.tsx`, `site/HungerPizza.tsx`, `site/HungerSlider.tsx`, `lib/hunger.ts`)
 - **Kontakt**: sama wiadomość, bez rezerwacji stolika. Kopertą jest pudełko z całą pizzą w 3D: każde pole dorzuca składnik, wiadomość pisze się na wieku, dotknięty kawałek ciągnie za sobą ser. Pudełko otwiera się, gdy widać go choć trochę, w stałym tempie także na wolnym telefonie; po wysłaniu wieko się zamyka i ląduje na nim pieczęć z imieniem (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
 - **Informacje** w ramkach jak etykiety (`.label` w `globals.css`, `site/GoodToKnow.tsx`)
 - **Okna z morfem**: alergeny, rady, dania tygodnia, prywatność, regulamin i cookie wyrastają z klikniętego przycisku i do niego wracają (`site/Morph.tsx`)
 - **Stopka** (`site/Footer.tsx`): nawigacja, kontakt, dokumenty i pizza, którą można zjeść. Teksty prawne są w rejestrze (`legal.*`), nazwa firmy i P. IVA w panelu: Sito → Contatti
-- **Wi-Fi**: jeden przycisk. Kopiuje hasło, na Androidzie otwiera ustawienia Wi-Fi, na iPhonie wystarczy przytrzymać kod (`site/Wifi.tsx`). Strona nie może sama połączyć telefonu z siecią, przeglądarki na to nie pozwalają. Hasło wpisuje się w `/admin` → Sito; dopóki pole jest puste, strona mówi, że hasło podaje obsługa
+- **Wi-Fi**: „Połącz" kopiuje hasło i rozwija kod QR z animacją, na Androidzie otwiera ustawienia Wi-Fi, na iPhonie wystarczy przytrzymać kod. Obok jest samo „Skopiuj hasło" (`site/Wifi.tsx`). Strona nie może sama połączyć telefonu z siecią, przeglądarki na to nie pozwalają. Hasło wpisuje się w `/admin` → Sito albo w zmiennej `NEXT_PUBLIC_WIFI_PASSWORD`, nigdy w repozytorium; dopóki pole jest puste, strona mówi, że hasło podaje obsługa
 
 ## Zdjęcia dań
 
@@ -39,6 +39,7 @@ Kolejność: hero, opis, menu, głód, nowości, kontakt, dojazd, stopka.
 ## Czat dla gości
 
 - Rozmówca zna menu, ceny, alergeny, godziny i dojazd. Fakty bierze z żywej bazy, danie z odpowiedzi otwiera się w menu (`src/lib/guest/brain.ts`).
+- Okno zajmuje dolną część ekranu, strona zostaje widoczna; zsuwa się je palcem w dół.
 - Dymek pojawia się po chwili w jednym miejscu, ma tekst dobrany do sekcji i wyrasta z przycisku. Zamknięcie pyta: tylko ten czy więcej nie pokazywać (`site/Corner.tsx`, `site/Chat.tsx`).
 - Po trzech wiadomościach prosi o e-mail i kod. Rozmowa z innego telefonu łączy się wtedy z poprzednią (`src/lib/guest/core.ts`).
 - Bez klucza AI odpowiadają gotowe reguły w sześciu językach.
@@ -55,7 +56,7 @@ Kolejność: hero, opis, menu, głód, nowości, kontakt, dojazd, stopka.
 
 ## Wersja demo
 
-`NEXT_PUBLIC_DEMO=1` odcina stronę od prawdziwej bazy. Dane leżą w jednym pliku (na Vercelu prywatny Blob), osoby i liczby są przykładowe, hasło do panelu to `123`, a e-maile nie wychodzą, tylko widać je na ekranie. **Nie włączaj tego na prawdziwej stronie.** Zmiana liczby `SEED` w `src/lib/demo/store.ts` przywraca czyste demo.
+`NEXT_PUBLIC_DEMO=1` odcina stronę od prawdziwej bazy. Nie używa bazy ani płatnego magazynu: dane trzyma mała funkcja `/api/demo/mem`, a kopię telefon z otwartym panelem (`src/components/admin/app/keep.ts`). Gdy strona po dłuższej ciszy zacznie od nowa, panel sam oddaje jej ostatnie zmiany. Potrzebny jest `DEMO_KEY` (dowolny długi tekst). Osoby i liczby są przykładowe, hasło do panelu to `123`, a e-maile nie wychodzą, tylko widać je na ekranie. **Nie włączaj tego na prawdziwej stronie.** Zmiana liczby `SEED` w `src/lib/demo/store.ts` przywraca czyste demo.
 
 ## Gdzie co zmienić
 

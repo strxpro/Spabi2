@@ -1,22 +1,25 @@
 import "server-only";
 import { MENU } from "@/lib/menuData";
+import { better, markOf, type Mark } from "./mark";
 import { samples } from "./samples";
 
 /**
- * PAMIĘĆ WERSJI DEMO. Jeden plik JSON zamiast bazy: na Vercelu w prywatnym magazynie Blob,
- * na komputerze w pliku. Wersja demo nie dotyka prawdziwej bazy lokalu i nie widzi danych gości.
+ * DANE WERSJI DEMO, bez bazy i bez płatnego magazynu.
+ * Na serwerze trzyma je mała funkcja /api/demo/mem (src/lib/demo/mem.ts), na komputerze plik.
+ * Demo nie dotyka prawdziwej bazy lokalu i nie widzi danych gości.
  */
 
 export type Row = Record<string, unknown>;
-export type State = { v?: number; seq: number; t: Record<string, Row[]> };
+export type State = Partial<Mark> & { seq: number; t: Record<string, Row[]> };
 /** Podniesienie numeru zaczyna demo od nowa z aktualną kartą i przykładami. */
-const SEED = 5;
+export const SEED = 6;
 
-const PATH = "demo/db.json";
-const onBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+const KEY = process.env.DEMO_KEY ?? "";
+const HOST = process.env.DEMO_MEM_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+const shared = () => Boolean(KEY && HOST);
 const FILE = process.env.DEMO_FILE || "/tmp/spabi-demo.json";
 
-type Mem = { s: State; etag?: string; at: number };
+type Mem = { s: State; at: number };
 const G = globalThis as unknown as { __spabiDemo?: Mem };
 
 export function seed(): State {
@@ -37,25 +40,43 @@ export function seed(): State {
     ([key, value]) => ({ key, value, updated_at: now })
   );
   const extra = samples(() => id++);
-  return { v: SEED, seq: id, t: { menu_categories: cats, menu_items: items, site_settings: settings, ...extra } };
+  return { v: SEED, born: `${now}-${crypto.randomUUID().slice(0, 8)}`, rev: 1, own: 0, tag: crypto.randomUUID(), seq: id, t: { menu_categories: cats, menu_items: items, site_settings: settings, ...extra } };
 }
 
-/** Skompresowana odpowiedź niesie „słaby" znacznik W/"…", a zapis warunkowy przyjmuje tylko mocny. */
-const strong = (e?: string) => e?.replace(/^W\//, "").replace(/-(gzip|br|zstd)(?="$)/, "");
+const ask = (q: string, init: RequestInit = {}) =>
+  fetch(`${HOST}/api/demo/mem${q}`, { ...init, headers: { "x-demo-key": KEY, ...(init.headers as Record<string, string>) }, cache: "no-store", signal: AbortSignal.timeout(6000) });
+const heal = async (s: State) => (await ask("", { method: "PUT", body: JSON.stringify(s) })).ok;
 
 async function pull(prev?: Mem): Promise<Mem> {
-  if (onBlob()) {
-    const { get } = await import("@vercel/blob");
-    const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: prev?.etag });
-    if (!r) return { s: seed(), at: Date.now() };
-    if (r.statusCode === 304 && prev) return { ...prev, at: Date.now() };
-    const s = JSON.parse(await new Response(r.stream).text()) as State;
-    return { s: s.v === SEED ? s : seed(), etag: strong(r.blob.etag), at: Date.now() };
+  const at = Date.now();
+  if (!shared()) {
+    const fs = await import("node:fs/promises");
+    const raw = await fs.readFile(FILE, "utf8").catch(() => "");
+    const s = raw ? (JSON.parse(raw) as State) : null;
+    return { s: s?.v === SEED ? s : seed(), at };
   }
-  const fs = await import("node:fs/promises");
-  const raw = await fs.readFile(FILE, "utf8").catch(() => "");
-  const s = raw ? (JSON.parse(raw) as State) : null;
-  return { s: s?.v === SEED ? s : seed(), at: Date.now() };
+  for (let mine = prev; ; mine = undefined) {
+    const r = await ask("", mine && { headers: { "x-mark": JSON.stringify(markOf(mine.s)) } });
+    if (r.ok) return { s: (await r.json()) as State, at };
+    if (mine && r.status === 304) return { s: mine.s, at };
+    // pamięć wstała od nowa, a ja mam jeszcze kopię: oddaję ją
+    if (mine && r.status === 409 && (await heal(mine.s))) return { s: mine.s, at };
+    if (!mine) throw new Error(`demo: pamięć ${r.status}`);
+  }
+}
+
+/** Kopia z telefonu właściciela wraca na stronę, o ile jest ważniejsza od tego, co strona ma teraz. */
+export async function restore(s: State): Promise<boolean> {
+  if (s.v !== SEED) return false;
+  if (shared()) {
+    if (!(await heal(s))) return false;
+  } else {
+    if (!better(markOf(s), markOf((await pull()).s))) return false;
+    const fs = await import("node:fs/promises");
+    await fs.writeFile(FILE, JSON.stringify(s));
+  }
+  G.__spabiDemo = { s, at: Date.now() };
+  return true;
 }
 
 /** Odczyt: ta sama kopia przez chwilę, żeby jedno wejście na stronę nie pytało magazynu kilka razy. */
@@ -92,11 +113,6 @@ async function drain() {
     for (let i = 0; i < 6 && !done; i++) {
       try {
         const m = await pull(i < 2 ? G.__spabiDemo : undefined);
-        if (i > 1 && onBlob()) {
-          // znacznik z pobrania nie pasuje: pytamy o niego wprost
-          const { head } = await import("@vercel/blob");
-          m.etag = strong((await head(PATH).catch(() => null))?.etag) ?? m.etag;
-        }
         const s = structuredClone(m.s);
         const out = now.map((j) => {
           try {
@@ -105,15 +121,16 @@ async function drain() {
             return { e };
           }
         });
-        if (onBlob()) {
-          const { put } = await import("@vercel/blob");
-          const r = await put(PATH, JSON.stringify(s), { access: "private", allowOverwrite: Boolean(m.etag), ifMatch: m.etag, contentType: "application/json", cacheControlMaxAge: 60 });
-          G.__spabiDemo = { s, etag: strong(r.etag), at: Date.now() };
+        s.rev = (s.rev ?? 0) + 1;
+        s.tag = crypto.randomUUID();
+        if (shared()) {
+          const r = await ask("", { method: "PUT", body: JSON.stringify(s), headers: { "x-base": JSON.stringify(markOf(m.s)) } });
+          if (!r.ok) throw new Error(`demo: zapis ${r.status}`);
         } else {
           const fs = await import("node:fs/promises");
           await fs.writeFile(FILE, JSON.stringify(s));
-          G.__spabiDemo = { s, at: Date.now() };
         }
+        G.__spabiDemo = { s, at: Date.now() };
         done = true;
         now.forEach((j, k) => ("e" in out[k] ? j.bad(out[k].e) : j.ok(out[k].v)));
       } catch (e) {
@@ -132,9 +149,8 @@ async function drain() {
 
 /** Zdjęcia dodane w demo. */
 export async function putFile(key: string, body: ArrayBuffer | Uint8Array, contentType: string) {
-  if (onBlob()) {
-    const { put } = await import("@vercel/blob");
-    await put(`demo/media/${key}`, Buffer.from(body as ArrayBuffer), { access: "private", allowOverwrite: true, contentType });
+  if (shared()) {
+    await ask(`?file=${encodeURIComponent(key)}`, { method: "PUT", body: Buffer.from(body as ArrayBuffer), headers: { "content-type": contentType } });
     return;
   }
   const fs = await import("node:fs/promises");
@@ -145,10 +161,9 @@ export async function putFile(key: string, body: ArrayBuffer | Uint8Array, conte
 
 export async function getFile(key: string): Promise<{ body: BodyInit; type: string } | null> {
   const type = /\.png$/.test(key) ? "image/png" : /\.webp$/.test(key) ? "image/webp" : "image/jpeg";
-  if (onBlob()) {
-    const { get } = await import("@vercel/blob");
-    const r = await get(`demo/media/${key}`, { access: "private" }).catch(() => null);
-    return r?.statusCode === 200 ? { body: r.stream as unknown as BodyInit, type } : null;
+  if (shared()) {
+    const r = await ask(`?file=${encodeURIComponent(key)}`).catch(() => null);
+    return r?.ok ? { body: await r.arrayBuffer(), type } : null;
   }
   const fs = await import("node:fs/promises");
   const b = await fs.readFile(`${FILE}.media/${key}`).catch(() => null);

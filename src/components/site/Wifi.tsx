@@ -10,7 +10,8 @@ import { useStage } from "./Stage";
 /**
  * WI-FI JEDNYM PRZYCISKIEM.
  * Żadna przeglądarka nie pozwala stronie samej wejść do sieci, więc robimy najkrótszą drogę, jaką daje telefon:
- * - zawsze: hasło trafia do schowka,
+ * - „Połącz": hasło trafia do schowka i rozwija się kod,
+ * - „Skopiuj hasło": samo hasło, bez rozwijania,
  * - Android: otwierają się od razu ustawienia Wi-Fi (system dopuszcza ten jeden skrót ze strony),
  * - iPhone: kod jest zwykłym obrazkiem, więc przytrzymany palcem daje dołączenie do sieci,
  * - komputer i reszta stolika: ten sam kod do zeskanowania.
@@ -51,6 +52,17 @@ export default function Wifi() {
   const [copied, setCopied] = useState(false);
   const pass = info.wifiPassword;
 
+  const grab = async () => {
+    setCopied(false);
+    const ok = await copy(pass);
+    setTimeout(() => setCopied(ok), 90);
+  };
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 3200);
+    return () => clearTimeout(t);
+  }, [copied]);
+
   const connect = async () => {
     if (open) return setOpen(false);
     const d = device();
@@ -71,9 +83,19 @@ export default function Wifi() {
           <p className="big mt-0.5 break-all text-[clamp(1.45rem,6.4vw,2.2rem)] lg:text-[2.9rem]">{info.wifiName}</p>
         </div>
         {pass ? (
-          <button type="button" aria-expanded={open} onClick={() => void connect()} className="btn bitten w-full sm:w-auto md:col-start-2 md:justify-self-start">
-            {open ? tx("nav.close") : m.wifiConnect} {!open && <Next className="nudge" />}
-          </button>
+          <div className="flex w-full flex-wrap gap-2.5 md:col-start-2">
+            <button type="button" aria-expanded={open} onClick={() => void connect()} className="btn bitten grow sm:grow-0">
+              {open ? tx("nav.close") : m.wifiConnect} {!open && <Next className="nudge" />}
+            </button>
+            <button type="button" onClick={() => void grab()} className="btn relative grow overflow-hidden !bg-white/12 !text-white sm:grow-0">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span key={String(copied)} initial={{ y: 26, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -26, opacity: 0 }} transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }} className="flex items-center gap-2 whitespace-nowrap" aria-live="polite">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 flex-none" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={copied ? "M5 12.5l4.5 4.5L19 7.5" : "M9 9h10v11H9zM15 9V4H5v11h4"} /></svg>
+                  {copied ? m.wifiCopied : m.wifiCopy}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+          </div>
         ) : (
           <p className="w-full text-[1.05rem] font-semibold md:col-start-2">{tx("wifi.ask")}</p>
         )}
@@ -86,12 +108,9 @@ export default function Wifi() {
           <div>
             <p className="text-[1.125rem] font-semibold leading-snug">{on === "desk" ? m.wifiScanHint : tx(`wifi.${on}`, { n: info.wifiName })}</p>
             {on !== "desk" && <p className="mt-3 opacity-75">{tx("wifi.friends")}</p>}
-            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="mt-4 flex flex-wrap items-baseline gap-x-3">
               <span className="opacity-75">{m.wifiPasswordLabel}</span>
-              <strong className="select-all text-[1.2rem]">{pass}</strong>
-              <button type="button" className="min-h-11 font-bold text-pink underline decoration-2 underline-offset-4" onClick={() => void copy(pass).then((ok) => { setCopied(false); setTimeout(() => setCopied(ok), 120); })}>
-                {copied ? `${m.wifiCopied} ✓` : m.wifiCopy}
-              </button>
+              <strong className="select-all text-[1.35rem]">{pass}</strong>
             </p>
           </div>
             </div>

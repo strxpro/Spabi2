@@ -154,7 +154,7 @@ export default function Footer() {
           <div className="text-[0.95rem] leading-relaxed">
             <p>© {new Date().getFullYear()} {info.company}. {tx("footer.rights")}.</p>
             {info.vat && <p className="opacity-75">P. IVA {info.vat}</p>}
-            <p className="opacity-75">{tx("footer.by")} <a href="mailto:shardananuragici@gmail.com" className="font-bold hover:text-pink">Shardana Nuragici</a></p>
+            <p className="opacity-75">{tx("footer.by")} <a href="https://claudiotaras.com" target="_blank" rel="noopener" className="font-bold underline decoration-white/40 underline-offset-4 hover:text-pink">claudiotaras.com</a></p>
           </div>
         </div>
       </div>
