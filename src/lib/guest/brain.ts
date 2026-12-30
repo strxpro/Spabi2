@@ -20,7 +20,8 @@ import type { SiteState } from "@/lib/site";
  */
 
 const LANG: Record<Locale, string> = { it: "italiano", pl: "polacco (polski)", en: "inglese (English)", es: "spagnolo (español)", fr: "francese (français)", de: "tedesco (Deutsch)" };
-const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/ß/g, "ss");
+const bald = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/ß/g, "ss");
+const plain = (s: string) => bald(s).toLowerCase();
 const bare = (s: string) => s.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, "$1");
 
 export type DishCard = { id: string; cat: string; name: string; price: string; photo: string | null };
@@ -192,9 +193,14 @@ function parse(raw: string): { text: string; acts: Act[] } {
 
 /** Dania wymienione w odpowiedzi → karty ze zdjęciem i ceną. */
 function named(s: SiteState, l: Locale, text: string): DishCard[] {
-  const t = ` ${plain(text)} `;
+  const big = ` ${bald(text)} `, t = big.toLowerCase();
+  /** Nazwa dania jest pisana wielką literą: „all vegetarian" to jeszcze nie pizza Vegetarian. */
+  const at = (p: string) => {
+    for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu"))) if (/[\p{Lu}\p{N}]/u.test(big[m.index])) return m.index;
+    return 1e9;
+  };
   const hits = all(s)
-    .map((h) => ({ h, i: Math.min(...itemNameAll(h.it.name, h.c.id).map((n) => { const p = plain(n); if (p.length < 4) return 1e9; const k = t.search(new RegExp(`[^\\p{L}\\p{N}]${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\\p{L}\\p{N}]`, "u")); return k < 0 ? 1e9 : k; })), n: h.it.name.length }))
+    .map((h) => ({ h, i: Math.min(...itemNameAll(h.it.name, h.c.id).map(plain).filter((p) => p.length > 3).map(at)), n: h.it.name.length }))
     .filter((x) => x.i < 1e9)
     .sort((a, b) => a.i - b.i || b.n - a.n);
   const out: DishCard[] = [];

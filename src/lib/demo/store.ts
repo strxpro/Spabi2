@@ -10,7 +10,7 @@ import { samples } from "./samples";
 export type Row = Record<string, unknown>;
 export type State = { v?: number; seq: number; t: Record<string, Row[]> };
 /** Podniesienie numeru zaczyna demo od nowa z aktualną kartą i przykładami. */
-const SEED = 4;
+const SEED = 5;
 
 const PATH = "demo/db.json";
 const onBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);

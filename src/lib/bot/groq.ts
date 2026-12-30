@@ -20,6 +20,9 @@ const GROQ = process.env.AI_BASE_URL || "https://api.groq.com/openai/v1";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+/** Modele lubią twarde spacje i niełamliwe myślniki („Super Diavola"): przez nie nazwa dania nie zgadza się z kartą. */
+const tidy = (s: string) => s.replace(/[\u00a0\u2000-\u200a\u202f\u205f]/g, " ").replace(/[\u200b\u2060\ufeff]/g, "").replace(/\u2011/g, "-");
+
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type ChatMsg =
   | { role: "system"; content: string }
@@ -118,7 +121,12 @@ export async function chat(opts: {
         if (r.ok) {
           const j = (await r.json()) as { choices?: { message?: { content: string | null; tool_calls?: ToolCall[] } }[] };
           const m = j.choices?.[0]?.message;
-          if (m && (m.content || m.tool_calls?.length)) return { ...m, model: e.model };
+          if (m && (m.content || m.tool_calls?.length))
+            return {
+              content: m.content && tidy(m.content),
+              tool_calls: m.tool_calls?.map((t) => ({ ...t, function: { ...t.function, arguments: tidy(t.function.arguments) } })),
+              model: e.model,
+            };
           lastErr = `${e.model}: pusta odpowiedź`;
           continue;
         }
