@@ -647,28 +647,67 @@ summary,
   animation: word 0.42s ease-out backwards;
 }
 /* ekran ładowania (site/Stage.tsx): same transformacje i przezroczystość, bez JavaScriptu */
-.stage-cut {
-  background: center / contain no-repeat;
-  animation: stage-cut 3.4s calc(0.35s + var(--i) * 0.19s) infinite both;
-}
-@keyframes stage-cut {
-  0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.3,0,.4,1); }
-  7% { transform: translate(var(--x), var(--y)) scale(1.05); opacity: 1; }
-  10%, 58% { transform: translate(calc(var(--x) * 1.7), calc(var(--y) * 1.7)) scale(.86); opacity: 0; }
-  59% { transform: scale(.9); opacity: 0; animation-timing-function: cubic-bezier(.16,1,.3,1); }
-  70%, 100% { transform: none; opacity: 1; }
+.stage-pie {
+  --R: min(31vw, 20svh);
 }
 .stage-spin {
-  animation: stage-spin 26s linear infinite;
+  animation: stage-spin 65s linear infinite;
 }
 @keyframes stage-spin {
   to { transform: rotate(1turn); }
 }
+/* kęs: przestrzelenie i osiadanie; pięć leci od razu, trzy ostatnie po data-go */
+.stage-bite {
+  transform: scale(0);
+  animation: stage-bite 0.17s calc(var(--at, 0.3s) + var(--i) * 0.16s) both;
+}
+@keyframes stage-bite {
+  0% { transform: scale(0); animation-timing-function: cubic-bezier(.3,.6,.5,1); }
+  60% { transform: scale(1.05); animation-timing-function: ease-out; }
+  100% { transform: scale(1); }
+}
+.stage-crumb {
+  opacity: 0;
+  animation: stage-crumb 1.39s calc(var(--at, 0.3s) + var(--i) * 0.16s) linear;
+}
+@keyframes stage-crumb {
+  0% { transform: translate(calc(var(--R) * var(--vx) * 0), calc(var(--R) * (var(--vy) * 0 + 0.000))); opacity: 1; }
+  8.6% { transform: translate(calc(var(--R) * var(--vx) * 0.12), calc(var(--R) * (var(--vy) * 0.12 + 0.057))); opacity: 1; }
+  18% { transform: translate(calc(var(--R) * var(--vx) * 0.25), calc(var(--R) * (var(--vy) * 0.25 + 0.247))); opacity: 1; }
+  32.4% { transform: translate(calc(var(--R) * var(--vx) * 0.45), calc(var(--R) * (var(--vy) * 0.45 + 0.800))); opacity: 1; }
+  50.4% { transform: translate(calc(var(--R) * var(--vx) * 0.7), calc(var(--R) * (var(--vy) * 0.7 + 1.935))); opacity: 1; }
+  72% { transform: translate(calc(var(--R) * var(--vx) * 1), calc(var(--R) * (var(--vy) * 1 + 3.950))); opacity: 0.56; }
+  100% { transform: translate(calc(var(--R) * var(--vx) * 1.39), calc(var(--R) * (var(--vy) * 1.39 + 7.632))); opacity: 0; }
+}
+/* przy każdym kęsie pizza podskakuje */
+.stage-kick {
+  animation: stage-kick 0.16s 0.3s linear 5;
+}
+@keyframes stage-kick {
+  from { transform: translateX(2.5%) scale(0.95); }
+}
+.stage-pie:not([data-go]) .stage-late {
+  animation: none;
+}
+.stage-pie[data-go] .stage-late {
+  --at: 0s;
+}
+.stage-pie[data-go] .stage-kick-late {
+  animation: stage-kick 0.16s linear 3;
+}
+/* kolejna wizyta w tej samej sesji: cztery kęsy już zjedzone */
+.seen .stage-pie {
+  --at: -0.56s;
+}
+.seen .stage-kick {
+  animation: stage-kick 0.16s 0.08s linear 1;
+}
 .stage-word {
-  animation: stage-word 0.55s cubic-bezier(.2,1.5,.4,1) both;
+  font-stretch: 104%;
+  animation: stage-word 0.7s cubic-bezier(.2,1.6,.4,1) both;
 }
 @keyframes stage-word {
-  from { transform: scaleX(.62); }
+  from { font-stretch: 50%; }
 }
 /* gdyby skrypt w ogóle nie doszedł, strona i tak się odsłoni */
 .stage-bail {
@@ -678,7 +717,7 @@ summary,
   to { opacity: 0; visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage-cut, .stage-spin, .stage-word { animation: none; }
+  .stage-pie *, .stage-word { animation: none !important; }
 }
 .chat-dim {
   animation: dim 0.4s ease-out backwards;

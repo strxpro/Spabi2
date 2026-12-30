@@ -8,8 +8,8 @@ Next.js 16, React 19, Tailwind 4, GSAP (ScrollTrigger, MorphSVG), Framer Motion,
 
 Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie przez całą stronę bez ostrych krawędzi.
 
-- **Ładowanie i przejście „Głodny…?"**: kawałki pizzy znikają, dopóki strona się wczytuje. To HTML i CSS z serwera, więc rusza od pierwszej klatki i nie szarpie, gdy telefon jest zajęty. Potem ekran zostaje zjedzony od dołu trzema kęsami. Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
-- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, za dachem ciepła łuna, wyżej gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
+- **Ładowanie i przejście „Głodny…?"**: pizza znika kęs po kęsie, dopóki strona się wczytuje. To HTML i CSS z serwera, więc rusza od pierwszej klatki i nie szarpie, gdy telefon jest zajęty. Potem cały ekran zostaje zjedzony z każdej strony (płótno 2D). Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
+- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, za dachem mała łuna w czerwieni strony, wyżej gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
 - **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w karcie, która wysuwa się z boku; zamyka ją dotknięcie strony albo odsunięcie palcem (`site/Header.tsx`)
 - **Tło**: gwiazdy → sos → ciasto → bazylia → ciasto → gwiazdy. `site/Flow.tsx` sam liczy przejście między sąsiednimi sekcjami, także gdy którąś ukryjesz. Faktury leżą w `src/app/tex`
 - **Składniki w locie** w przejściach między kolorami, tam gdzie nie ma tekstu (`site/Toss.tsx`)

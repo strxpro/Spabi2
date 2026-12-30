@@ -12,7 +12,7 @@ import Stars from "./Stars";
  * HERO = zdjęcie i logo klienta, rozcięte na warstwy.
  * Po ekranie ładowania weranda jest ciemna, a potem zapalają się kolejne okna, od drzwi w lewo.
  * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi światła, a gwiazdy świecą wtedy mocniej.
- * Za dachem stoi ciepła łuna: miękka poświata i cienki blask wzdłuż krawędzi, który powoli oddycha.
+ * Za dachem stoi mała, ledwie widoczna łuna w czerwieni strony. Zdjęcie zawsze sięga poza ekran: brzegu nie da się odsłonić palcem.
  * Dwa przyciski leżą na ulicy, pod kciukiem.
  */
 
@@ -32,7 +32,7 @@ export default function Hero() {
 
   useEffect(() => {
     if (!ready) return;
-    const id = setTimeout(() => setLights(true), 420);
+    const id = setTimeout(() => setLights(true), 700);
     return () => clearTimeout(id);
   }, [ready]);
 
@@ -93,7 +93,7 @@ export default function Hero() {
         @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
         @keyframes tremble{0%,91%,94%,96.5%,100%{opacity:1}92%{opacity:.45}95%{opacity:.7}}
         @keyframes drive{0%{transform:translateX(-60%);opacity:0}4%{opacity:1}25%{opacity:1}30%,100%{transform:translateX(230%);opacity:0}}
-        @keyframes glow{0%,100%{opacity:.78}50%{opacity:1}}
+        @keyframes glow{0%,100%{opacity:.7}50%{opacity:1}}
         @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
       `}</style>
       <h1 className="sr-only">{tx("hero.h1")}</h1>
@@ -122,7 +122,7 @@ export default function Hero() {
       <div
         ref={rail}
         data-lenis-prevent-touch=""
-        className="hero-house noscroll absolute inset-x-0 bottom-[min(3.6rem,8svh)] z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-contain pt-[26svh] lg:bottom-0"
+        className="hero-house noscroll absolute inset-x-0 bottom-[min(3.6rem,8svh)] z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-none pt-[26svh] lg:bottom-[min(0px,calc(100svh-42.7vw-5svh-14rem))]"
       >
         <button
           type="button"
@@ -132,32 +132,31 @@ export default function Hero() {
           className="relative block cursor-pointer focus-visible:outline-offset-[-6px]"
           style={{ width: "max(100vw, min(84svh, 1500px), 600px)", aspectRatio: "1600 / 683" }}
         >
-          {/* łuna za budynkiem: rysuje się raz, zmienia się tylko jej przezroczystość */}
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0 transition-opacity duration-[1400ms]" style={{ opacity: lights ? 1 : 0.22 }}>
-            <span className="absolute inset-0" style={{ animation: lights ? "glow 8s 2s ease-in-out infinite" : "none" }}>
-              <span className="absolute -inset-x-[6%] -top-[58%] bottom-[18%] bg-[radial-gradient(ellipse_50%_52%_at_52%_66%,rgb(255_178_96/.46),rgb(226_84_38/.2)_46%,transparent_74%)]" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img("facadeOff")} alt="" draggable={false} className="absolute inset-0 h-full w-full [filter:drop-shadow(0_-1px_5px_rgb(255_226_180/.75))_drop-shadow(0_-3px_22px_rgb(255_170_92/.6))]" />
+          {/* zdjęcie wystaje w lewo poza szynę (tam nie da się dojechać), a w prawo kończy się równo z nią */}
+          <span className="absolute inset-y-0 -left-[1.6%] right-0 block">
+            {/* łuna za dachem: rysuje się raz, zmienia się tylko jej przezroczystość */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 transition-opacity duration-[1400ms]" style={{ opacity: lights ? 1 : 0.25 }}>
+              <span className="absolute inset-x-0 -top-[30%] bottom-[30%] bg-[radial-gradient(ellipse_44%_50%_at_57%_50%,color-mix(in_srgb,var(--color-red)_62%,transparent),color-mix(in_srgb,var(--color-red)_26%,transparent)_45%,color-mix(in_srgb,var(--color-red)_7%,transparent)_72%,transparent_92%)]" style={{ animation: lights ? "glow 8s 2s ease-in-out infinite" : "none" }} />
             </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={img("facadeOff")} alt="" className="absolute inset-0 h-full w-full" draggable={false} fetchPriority="high" />
+            {PANES.map(([a, b], i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={i}
+                src={img("facade")}
+                alt=""
+                draggable={false}
+                className="absolute inset-0 h-full w-full"
+                style={{
+                  clipPath: `inset(0 ${100 - b - 0.05}% 0 ${a}%)`,
+                  opacity: lights ? 1 : 0,
+                  animation: flicker(i),
+                  transition: `opacity .12s ${lights ? 0 : i * 0.05}s`,
+                }}
+              />
+            ))}
           </span>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img("facadeOff")} alt="" className="absolute inset-0 h-full w-full" draggable={false} fetchPriority="high" />
-          {PANES.map(([a, b], i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={i}
-              src={img("facade")}
-              alt=""
-              draggable={false}
-              className="absolute inset-0 h-full w-full"
-              style={{
-                clipPath: `inset(0 ${100 - b - 0.05}% 0 ${a}%)`,
-                opacity: lights ? 1 : 0,
-                animation: flicker(i),
-                transition: `opacity .12s ${lights ? 0 : i * 0.05}s`,
-              }}
-            />
-          ))}
         </button>
       </div>
       {/* co kilkanaście sekund ulicą przejeżdża samochód: światła omiatają werandę */}
