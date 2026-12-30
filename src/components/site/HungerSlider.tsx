@@ -52,7 +52,7 @@ export default function HungerSlider({ value, label, text, onPick, onTouch }: { 
       aria-valuemax={STEPS + 1}
       aria-valuenow={value + 1}
       aria-valuetext={text}
-      className="relative h-16 cursor-pointer touch-pan-y select-none rounded-[1rem]"
+      className="relative h-[3.6rem] cursor-pointer touch-pan-y select-none rounded-[1rem]"
       onPointerDown={(e) => {
         if (e.button) return;
         hold.current = true;

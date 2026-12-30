@@ -6,13 +6,14 @@ import { useSite } from "@/lib/MenuProvider";
 import Banner from "./Banner";
 import { Next, StatusLine, useAct } from "./bits";
 import { useStage } from "./Stage";
+import Moon from "./Moon";
 import Stars from "./Stars";
 
 /**
  * HERO = zdjęcie i logo klienta, rozcięte na warstwy.
  * Po ekranie ładowania weranda jest ciemna, a potem zapalają się kolejne okna, od drzwi w lewo.
  * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi światła, a gwiazdy świecą wtedy mocniej.
- * Za dachem stoi mała, ledwie widoczna łuna w czerwieni strony. Zdjęcie zawsze sięga poza ekran: brzegu nie da się odsłonić palcem.
+ * Zza dachu wschodzi księżyc, który okazuje się nadgryzioną pizzą (site/Moon.tsx). Zdjęcie zawsze sięga poza ekran: brzegu nie da się odsłonić palcem.
  * Dwa przyciski leżą na ulicy, pod kciukiem.
  */
 
@@ -28,11 +29,13 @@ export default function Hero() {
   const root = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const [lights, setLights] = useState(false);
+  // księżyc wschodzi raz, z pierwszym zapaleniem świateł
+  const [lit, setLit] = useState(false);
   const touched = useRef(false);
 
   useEffect(() => {
     if (!ready) return;
-    const id = setTimeout(() => setLights(true), 700);
+    const id = setTimeout(() => { setLights(true); setLit(true); }, 700);
     return () => clearTimeout(id);
   }, [ready]);
 
@@ -77,6 +80,7 @@ export default function Hero() {
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const st = { trigger: root.current, start: "top top", end: "bottom top", scrub: true };
         gsap.to(".hero-logo", { yPercent: 92, scale: 0.94, ease: "none", scrollTrigger: st });
+        gsap.to(".hero-moon", { yPercent: 70, ease: "none", scrollTrigger: st });
         gsap.to(".hero-sky", { yPercent: 16, ease: "none", scrollTrigger: st });
         gsap.to(".hero-house", { yPercent: 9, ease: "none", scrollTrigger: st });
       });
@@ -88,12 +92,11 @@ export default function Hero() {
   const flicker = (i: number) => (lights ? `lamp .62s ${0.12 + i * 0.13}s both${i === 1 ? ", tremble 11s 5s infinite" : ""}` : "none");
 
   return (
-    <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden text-white">
+    <section ref={root} id="top" className="relative h-[100svh] min-h-[34rem] overflow-hidden text-white [--hb:calc(var(--hw)*.427)] [--hw:max(100vw,min(84svh,1500px),600px)] [--moon:clamp(9.5rem,min(44vw,29svh),20rem)] [--rail:min(3.6rem,8svh)] lg:[--rail:min(0px,calc(100svh-42.7vw-5svh-14rem))]">
       <style>{`
         @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
         @keyframes tremble{0%,91%,94%,96.5%,100%{opacity:1}92%{opacity:.45}95%{opacity:.7}}
         @keyframes drive{0%{transform:translateX(-60%);opacity:0}4%{opacity:1}25%{opacity:1}30%,100%{transform:translateX(230%);opacity:0}}
-        @keyframes glow{0%,100%{opacity:.7}50%{opacity:1}}
         @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
       `}</style>
       <h1 className="sr-only">{tx("hero.h1")}</h1>
@@ -103,6 +106,7 @@ export default function Hero() {
       </div>
 
       <Stars on={ready} bright={!lights} className="hero-sky z-0 h-[74svh]" />
+      <Moon up={lit} bright={!lights} />
 
       {/* logo: za dachem */}
       <div className="hero-logo absolute inset-x-0 top-[17svh] z-0 mx-auto w-[min(94vw,41rem)] md:top-[11svh] lg:top-[5svh]">
@@ -122,7 +126,7 @@ export default function Hero() {
       <div
         ref={rail}
         data-lenis-prevent-touch=""
-        className="hero-house noscroll absolute inset-x-0 bottom-[min(3.6rem,8svh)] z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-none pt-[26svh] lg:bottom-[min(0px,calc(100svh-42.7vw-5svh-14rem))]"
+        className="hero-house noscroll absolute inset-x-0 bottom-[var(--rail)] z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-none pt-[26svh]"
       >
         <button
           type="button"
@@ -130,14 +134,10 @@ export default function Hero() {
           aria-pressed={lights}
           onClick={() => ready && setLights((v) => !v)}
           className="relative block cursor-pointer focus-visible:outline-offset-[-6px]"
-          style={{ width: "max(100vw, min(84svh, 1500px), 600px)", aspectRatio: "1600 / 683" }}
+          style={{ width: "var(--hw)", aspectRatio: "1600 / 683" }}
         >
           {/* zdjęcie wystaje w lewo poza szynę (tam nie da się dojechać), a w prawo kończy się równo z nią */}
           <span className="absolute inset-y-0 -left-[1.6%] right-0 block">
-            {/* łuna za dachem: rysuje się raz, zmienia się tylko jej przezroczystość */}
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0 transition-opacity duration-[1400ms]" style={{ opacity: lights ? 1 : 0.25 }}>
-              <span className="absolute inset-x-0 -top-[30%] bottom-[30%] bg-[radial-gradient(ellipse_44%_50%_at_57%_50%,color-mix(in_srgb,var(--color-red)_62%,transparent),color-mix(in_srgb,var(--color-red)_26%,transparent)_45%,color-mix(in_srgb,var(--color-red)_7%,transparent)_72%,transparent_92%)]" style={{ animation: lights ? "glow 8s 2s ease-in-out infinite" : "none" }} />
-            </span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img("facadeOff")} alt="" className="absolute inset-0 h-full w-full" draggable={false} fetchPriority="high" />
             {PANES.map(([a, b], i) => (
