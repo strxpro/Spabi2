@@ -84,6 +84,7 @@ export function writeState<T>(change: (s: State) => T): Promise<T> {
         await new Promise((r) => setTimeout(r, 60 + Math.random() * 160 * (i + 1)));
       }
     }
+    console.error("[demo] zapis", last);
     throw last;
   });
   line = job.catch(() => undefined);

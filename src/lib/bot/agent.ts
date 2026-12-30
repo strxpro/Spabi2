@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { notifyChatId } from "./telegram";
 import { chat, type ChatMsg, type ChatPart } from "./groq";
 import { MUTATING, previewCalls, runTool, TOOLS, type PlannedCall, type ToolCtx } from "./tools";
 
@@ -15,6 +16,17 @@ import { MUTATING, previewCalls, runTool, TOOLS, type PlannedCall, type ToolCtx 
  * (role='tool', content='PENDING', meta={calls}). „Modifica" + nowa wiadomość
  * = model dostaje stary plan i układa nowy, kompletny.
  */
+
+/**
+ * Jedna rozmowa właściciela: ta sama na Telegramie i w panelu. Bierzemy główny czat bota,
+ * a gdy bota nie ma (demo), panel prowadzi własną rozmowę pod numerem −1.
+ */
+export async function ownerChat(db: SupabaseClient): Promise<number> {
+  const env = Number(notifyChatId());
+  if (env) return env;
+  const { data } = await db.from("bot_admins").select("chat_id").order("created_at", { ascending: true }).limit(1);
+  return Number(data?.[0]?.chat_id) || -1;
+}
 
 const HISTORY = 30; // ile ostatnich wiadomości z rozmowy podajemy modelowi
 const MAX_STEPS = 8; // zabezpieczenie przed pętlą narzędzi

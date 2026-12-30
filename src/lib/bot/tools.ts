@@ -8,7 +8,12 @@ import {
   type ColorKey, type ImageKey, type Info, type Range, type SectionId,
 } from "@/content/model";
 import { GROUPS } from "@/content/registry";
+import { autoPhoto } from "@/lib/autoPhoto";
 import { patchContent, readContent, translateAll, undoContent } from "@/lib/contentStore";
+import { isTopic, TOPICS } from "@/lib/mail";
+import { sendNews } from "@/lib/newsletter";
+import { buildReport, cleanReport, dayRange, orderTotal, readReport, summary, type OrderRow } from "@/lib/report";
+import { guestLines, replyGuest } from "@/lib/people";
 
 /**
  * NARZĘDZIA asystenta — wszystko, co bot może zrobić na stronie.
@@ -62,12 +67,12 @@ const isPizzaCat = (c: string) => c.startsWith("pizze") || c === "calzoni";
 
 type Item = {
   id: number; category_id: string; name: string; ing: string[] | null; price: string | null;
-  note: string | null; slug: string | null; hidden?: boolean | null; photo_url?: string | null; sort: number;
+  note: string | null; slug: string | null; hidden?: boolean | null; photo_url?: string | null; sort: number; tag?: string | null; old_price?: string | null;
 };
 
 const itemLine = (i: Item) =>
   `#${i.id} [${i.category_id}] ${i.name} — € ${i.price ?? "?"}${i.hidden ? " (NASCOSTO)" : ""}` +
-  `${i.ing?.length ? ` · ${i.ing.join(", ")}` : ""}${i.note ? ` · nota: ${i.note}` : ""}${i.photo_url ? " · 📷" : ""}`;
+  `${i.ing?.length ? ` · ${i.ing.join(", ")}` : ""}${i.note ? ` · nota: ${i.note}` : ""}${i.tag === "new" ? " · NOVITÀ" : i.tag === "offer" ? ` · OFFERTA${i.old_price ? ` (prima ${i.old_price})` : ""}` : ""}${i.photo_url ? " · 📷" : ""}`;
 
 /** „Diavola: prezzo 9,00 → 9,50 · nascosto: no → sì" — co dokładnie się zmieniło. */
 function diffLine(before: Item | undefined, after: Item): string {
@@ -78,13 +83,14 @@ function diffLine(before: Item | undefined, after: Item): string {
   if ((before.ing ?? []).join(",") !== (after.ing ?? []).join(",")) ch.push(`ingredienti [${(before.ing ?? []).join(", ")}] → [${(after.ing ?? []).join(", ")}]`);
   if ((before.note ?? "") !== (after.note ?? "")) ch.push(`nota «${before.note ?? ""}» → «${after.note ?? ""}»`);
   if (Boolean(before.hidden) !== Boolean(after.hidden)) ch.push(after.hidden ? "nascosto dal sito" : "di nuovo visibile");
+  if ((before.tag ?? "") !== (after.tag ?? "")) ch.push(after.tag === "new" ? "segnato come novità" : after.tag === "offer" ? "segnato come offerta" : "tolto dalle novità/offerte");
   if (before.category_id !== after.category_id) ch.push(`categoria ${before.category_id} → ${after.category_id}`);
   if ((before.photo_url ?? "") !== (after.photo_url ?? "")) ch.push("foto aggiornata");
   return `#${after.id} ${after.name}: ${ch.length ? ch.join(" · ") : "nessun cambiamento"}`;
 }
 
 const DAYS_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
-const SECTION_IT: Record<string, string> = { story: "Benvenuti", hunger: "Quanta fame hai?", menu: "Menù", where: "Dove siamo", contact: "Contatti" };
+const SECTION_IT: Record<string, string> = { story: "Benvenuti", photos: "Foto dei piatti", hunger: "Quanta fame hai?", menu: "Menù", where: "Dove siamo", contact: "Contatti", news: "Newsletter", chat: "Assistente AI per gli ospiti", tips: "Nuvolette con i consigli", cta: "Pulsante in basso" };
 
 /** „9", „9.30", „09:30" → „09:30". null = zły zapis, [] = zamknięte. */
 function normRanges(v: unknown): Range[] | null {
@@ -103,6 +109,12 @@ function normRanges(v: unknown): Range[] | null {
     out.push([x, y]);
   }
   return out;
+}
+
+/** „kategoria/nazwa": tak strona rozpoznaje danie, do którego prowadzi baner. */
+async function dishKey(db: SupabaseClient, id: number) {
+  const { data } = await db.from("menu_items").select("category_id,name").eq("id", id).limit(1);
+  return data?.[0] ? `${data[0].category_id}/${data[0].name}` : null;
 }
 
 async function readFlags(db: SupabaseClient) {
@@ -126,52 +138,6 @@ async function internal(ctx: ToolCtx, path: string, body: unknown) {
   return r.ok && j.ok !== false ? "ok" : `errore: ${str(j.error) || r.status}`;
 }
 
-function dayRange(day?: string) {
-  // giorno in ora di Roma (il locale è in Sardegna)
-  const base = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T12:00:00Z`) : new Date();
-  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(base);
-  const offset = new Date(`${ymd}T12:00:00Z`).toLocaleString("en-US", { timeZone: "Europe/Rome", timeZoneName: "shortOffset" }).match(/GMT([+-]\d+)/)?.[1] ?? "+1";
-  const h = String(Math.abs(Number(offset))).padStart(2, "0");
-  const sign = Number(offset) >= 0 ? "+" : "-";
-  return { ymd, from: `${ymd}T00:00:00${sign}${h}:00`, to: `${ymd}T23:59:59${sign}${h}:00` };
-}
-
-type OrderRow = { code: string; status: string; customer_name: string | null; items: { name: string; qty: number; price?: string | null }[] | null; created_at: string; pickup_at: string | null };
-
-function orderTotal(o: OrderRow) {
-  return (o.items ?? []).reduce((s, l) => s + (Number(String(l.price ?? "0").replace(/\p{M}/gu, "").replace(",", ".")) || 0) * (l.qty || 1), 0);
-}
-
-export async function buildReport(db: SupabaseClient, day?: string): Promise<string> {
-  const { ymd, from, to } = dayRange(day);
-  const [orders, msgs, revs] = await Promise.all([
-    db.from("orders").select("code,status,customer_name,items,created_at,pickup_at").gte("created_at", from).lte("created_at", to),
-    db.from("messages").select("id,body").gte("created_at", from).lte("created_at", to),
-    db.from("reviews").select("id,rating").gte("created_at", from).lte("created_at", to),
-  ]);
-  const os = (orders.data ?? []) as OrderRow[];
-  const ok = os.filter((o) => o.status !== "cancelled");
-  const revenue = ok.reduce((s, o) => s + orderTotal(o), 0);
-  const counts = new Map<string, number>();
-  for (const o of ok) for (const l of o.items ?? []) counts.set(l.name, (counts.get(l.name) ?? 0) + (l.qty || 1));
-  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const tables = (msgs.data ?? []).filter((m) => String(m.body).includes("RICHIESTA TAVOLO")).length;
-  const rv = (revs.data ?? []) as { rating: number }[];
-  const avg = rv.length ? (rv.reduce((s, r) => s + r.rating, 0) / rv.length).toFixed(1) : "—";
-  const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  // HTML dla Telegrama (pogrubione liczby — czyta się jednym rzutem oka)
-  return [
-    `<b>📊 Report del ${ymd.split("-").reverse().join(".")}</b>`,
-    ``,
-    `🍕 Ordini online: <b>${ok.length}</b>${os.length - ok.length ? ` <i>(+${os.length - ok.length} annullati)</i>` : ""}`,
-    `💶 Incasso online: <b>€ ${revenue.toFixed(2).replace(".", ",")}</b>`,
-    top.length ? `🏆 Più ordinati: ${top.map(([n, q]) => `${e(n)} ×${q}`).join(", ")}` : null,
-    `🪑 Richieste tavolo: <b>${tables}</b>`,
-    `💌 Messaggi dal sito: <b>${(msgs.data ?? []).length - tables}</b>`,
-    `⭐ Nuove recensioni: <b>${rv.length}</b>${rv.length ? ` (media ${avg})` : ""}`,
-  ].filter((l) => l !== null).join("\n");
-}
-
 // ---------------------------------------------------------------------------
 // Definicje narzędzi dla modelu (opisy po włosku — model i tak mówi po włosku)
 // ---------------------------------------------------------------------------
@@ -188,6 +154,8 @@ const itemFields = {
   note: { type: "string", description: "nota breve, es. 'per due persone'. Stringa vuota = rimuovi" },
   category_id: { type: "string" },
   hidden: { type: "boolean", description: "true = nascondi dal sito senza cancellare" },
+  tag: { type: "string", enum: ["new", "offer", "none"], description: "new = novità, offer = offerta/occasione, none = togli il segno" },
+  old_price: { type: "string", description: "prezzo di prima, sbarrato sul sito, solo per le offerte" },
   photo_url: { type: "string", description: "URL della foto del piatto: usalo quando l'utente dice che la foto caricata è di questo piatto" },
 };
 
@@ -203,6 +171,16 @@ export const TOOLS: ToolDef[] = [
     obj({ id: { type: "integer" } }, ["id"])),
   T("add_category", "Crea una nuova categoria del menu.",
     obj({ id: { type: "string", description: "slug, es. 'pizze-stagionali'" }, title: { type: "string" }, kicker: { type: "string" } }, ["title"])),
+  T("set_banner", "Mostra (o toglie) il cartello con una novità in cima al sito, tradotto da solo in 6 lingue. Un solo cartello alla volta.",
+    obj({ on: { type: "boolean" }, text: { type: "string", description: "testo breve in italiano, max 90 caratteri" }, dish_id: { type: "integer", description: "id del piatto a cui porta, se c'è" }, until: { type: "string", description: "ultimo giorno AAAA-MM-GG, facoltativo" } }, ["on"])),
+  T("send_newsletter", "Manda un'e-mail agli iscritti che hanno scelto quell'argomento, ognuno nella sua lingua.",
+    obj({ title: { type: "string" }, text: { type: "string", description: "2-4 frasi" }, topic: { type: "string", enum: Object.keys(TOPICS) }, dish_id: { type: "integer" } }, ["title", "text", "topic"])),
+  T("set_report", "Imposta il riepilogo automatico: acceso o spento, giorni, ora e contenuto.",
+    obj({ on: { type: "boolean" }, days: { type: "array", items: { type: "integer" }, description: "0 domenica … 6 sabato" }, time: { type: "string", description: "HH:MM" }, parts: { type: "array", items: { type: "string", enum: ["visits", "chats", "messages", "orders", "news", "dishes"] } } })),
+  T("guest_chats", "Conversazioni degli ospiti con l'assistente del sito. Senza chat = elenco, con chat = messaggi di quella conversazione.",
+    obj({ chat: { type: "string" }, limit: { type: "integer" } })),
+  T("reply_guest", "Risponde come locale nella chat del sito (tradotto nella lingua dell'ospite).",
+    obj({ chat: { type: "string" }, text: { type: "string" } }, ["chat", "text"])),
   T("get_settings", "Stato attuale degli interruttori del sito e della galleria.", obj({})),
   T("set_setting", `Accende/spegne una funzione del sito. Chiavi: ${Object.entries(FLAGS).map(([k, v]) => `${k} = ${v}`).join("; ")}.`,
     obj({ key: { type: "string", enum: Object.keys(FLAGS) }, value: { type: "boolean" } }, ["key", "value"])),
@@ -311,8 +289,16 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolCtx): Prom
         if (u.category_id !== undefined) row.category_id = str(u.category_id);
         if (u.hidden !== undefined) row.hidden = Boolean(u.hidden);
         if (u.photo_url !== undefined) row.photo_url = str(u.photo_url) || null;
+        if (u.tag !== undefined) {
+          row.tag = u.tag === "new" || u.tag === "offer" ? u.tag : null;
+          if (row.tag !== "offer") row.old_price = null;
+        }
+        if (u.old_price !== undefined) row.old_price = normPrice(u.old_price);
         // stan PRZED zmianą — trafia do historii, więc „rimetti il prezzo di prima" działa
         const { data: prev } = await db.from("menu_items").select("*").eq("id", id).limit(1);
+        // okazja bez podanej starej ceny: przekreślona będzie ta, która była do tej pory
+        const was = (prev?.[0] as Item | undefined)?.price;
+        if (row.tag === "offer" && !row.old_price && row.price && was && was !== row.price) row.old_price = was;
         const { data, error } = await db.from("menu_items").update(row).eq("id", id).select("*");
         if (error) out.push(`#${id}: errore ${error.message}`);
         else if (!data?.length) out.push(`#${id}: non trovato`);
@@ -336,13 +322,17 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolCtx): Prom
           const { data: clash } = await db.from("menu_items").select("id").eq("slug", slug).limit(1);
           if (clash?.length) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
         }
+        const ing = normIng(it.ingredients) ?? [];
+        const tag = it.tag === "new" || it.tag === "offer" ? it.tag : null;
+        const photo = str(it.photo_url) || (await autoPhoto(db, ctx.origin, cat, { name: nameV, ing }));
         const { data, error } = await db.from("menu_items").insert({
+          ...(tag ? { tag, old_price: tag === "offer" ? normPrice(it.old_price) : null } : {}),
           category_id: cat,
           name: nameV,
           price,
-          ing: normIng(it.ingredients) ?? [],
+          ing,
           note: str(it.note) || null,
-          photo_url: str(it.photo_url) || null,
+          photo_url: photo,
           hidden: Boolean(it.hidden),
           slug,
           sort: ((last?.[0]?.sort as number | undefined) ?? 0) + 10,
@@ -364,6 +354,40 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolCtx): Prom
       const { data: last } = await db.from("menu_categories").select("sort").order("sort", { ascending: false }).limit(1);
       const { error } = await db.from("menu_categories").insert({ id, title, kicker: str(a.kicker) || null, sort: ((last?.[0]?.sort as number | undefined) ?? 0) + 10 });
       return error ? `errore: ${error.message}` : `categoria creata: ${id} (apparirà sul sito appena contiene un piatto)`;
+    }
+
+    case "set_banner": {
+      if (a.on === false) {
+        const r = await patchContent(db, { banner: { on: false } });
+        return r.error ? `errore: ${r.error}` : "ok, cartello tolto";
+      }
+      const text = str(a.text).slice(0, 160);
+      const dish = a.dish_id ? await dishKey(db, Number(a.dish_id)) : null;
+      const until = /^\d{4}-\d\d-\d\d$/.test(str(a.until)) ? str(a.until) : null;
+      // bez tekstu wraca ostatni baner
+      const r = await patchContent(db, { banner: text ? { on: true, text: await translateAll(text, "it"), dish, until } : { on: true } });
+      return r.error ? `errore: ${r.error}` : r.content.banner?.on ? "ok, cartello sul sito" : "errore: manca il testo del cartello";
+    }
+
+    case "send_newsletter": {
+      const topic = isTopic(a.topic) ? a.topic : "new";
+      const r = await sendNews(db, ctx.origin, { title: str(a.title), text: str(a.text), topic, dishId: a.dish_id ? Number(a.dish_id) : undefined });
+      return r.error ? `errore: ${r.error}` : `ok, e-mail inviate: ${r.sent}`;
+    }
+
+    case "set_report": {
+      const cur = await readReport(db);
+      const next = cleanReport({ ...cur, ...(a.on !== undefined ? { on: Boolean(a.on) } : {}), ...(Array.isArray(a.days) ? { days: a.days } : {}), ...(a.time ? { time: a.time } : {}), ...(Array.isArray(a.parts) ? { parts: a.parts } : {}) });
+      const r = await setSetting(db, "report", next);
+      return r === "ok" ? `ok: ${summary(next)}` : r;
+    }
+
+    case "guest_chats":
+      return guestLines(db, str(a.chat), Math.min(Number(a.limit) || 12, 40));
+
+    case "reply_guest": {
+      const r = await replyGuest(db, ctx.origin, str(a.chat), str(a.text));
+      return r ? `errore: ${r}` : "ok, risposta inviata nella chat";
     }
 
     case "get_settings": {
@@ -589,6 +613,10 @@ export const MUTATING = new Set([
   "update_review",
   "reply_customer",
   "set_order_status",
+  "set_banner",
+  "send_newsletter",
+  "set_report",
+  "reply_guest",
 ]);
 
 export type PlannedCall = { name: string; args: string };
@@ -630,6 +658,8 @@ export async function previewCalls(db: SupabaseClient, calls: PlannedCall[]): Pr
           if (u.hidden !== undefined) bits.push(u.hidden ? "🙈 <b>nascondo</b> dal sito" : "👁 <b>rimetto</b> sul sito");
           if (u.category_id !== undefined) bits.push(`categoria → ${h(str(u.category_id))}`);
           if (u.photo_url !== undefined) bits.push("📷 nuova foto");
+          if (u.tag !== undefined) bits.push(u.tag === "new" ? "✨ <b>novità</b>" : u.tag === "offer" ? "🏷 <b>offerta</b>" : "tolgo il segno novità/offerta");
+          if (u.old_price !== undefined) bits.push(`prima ${h(normPrice(u.old_price) ?? "?")} €`);
           out.push(`• <b>${name}</b>: ${bits.join(" · ") || "—"}`);
         }
         break;
@@ -637,7 +667,7 @@ export async function previewCalls(db: SupabaseClient, calls: PlannedCall[]): Pr
       case "add_menu_items":
         for (const it of (Array.isArray(a.items) ? a.items : []) as Record<string, unknown>[]) {
           const ing = normIng(it.ingredients) ?? [];
-          out.push(`• ➕ <b>${h(str(it.name))}</b> (${h(str(it.category_id))}) — <b>${h(normPrice(it.price) ?? "?")} €</b>${ing.length ? `<i> · ${h(ing.join(", "))}</i>` : ""}`);
+          out.push(`• ➕ <b>${h(str(it.name))}</b> (${h(str(it.category_id))}) — <b>${h(normPrice(it.price) ?? "?")} €</b>${it.tag === "new" ? " ✨ novità" : it.tag === "offer" ? " 🏷 offerta" : ""}${ing.length ? `<i> · ${h(ing.join(", "))}</i>` : ""}`);
         }
         break;
       case "delete_menu_item": {
@@ -699,6 +729,18 @@ export async function previewCalls(db: SupabaseClient, calls: PlannedCall[]): Pr
         break;
       case "set_order_status":
         out.push(`• 🧾 Ordine #${h(str(a.code))} → <b>${h(str(a.status))}</b>`);
+        break;
+      case "set_banner":
+        out.push(a.on === false ? "• 📣 Tolgo il cartello dal sito" : `• 📣 Cartello sul sito: <b>«${h(str(a.text))}»</b>${a.until ? ` fino al ${h(str(a.until))}` : ""}`);
+        break;
+      case "send_newsletter":
+        out.push(`• ✉️ E-mail agli iscritti (${h(isTopic(a.topic) ? TOPICS[a.topic].it : "")}): <b>${h(str(a.title))}</b>\n   <i>${h(str(a.text).slice(0, 300))}</i>`);
+        break;
+      case "set_report":
+        out.push(`• 📊 Riepilogo: <b>${h(summary(cleanReport({ ...(await readReport(db)), ...a })))}</b>`);
+        break;
+      case "reply_guest":
+        out.push(`• 💬 Rispondo nella chat del sito: <i>«${h(str(a.text).slice(0, 200))}»</i>`);
         break;
       default:
         out.push(`• ${h(c.name)}`);

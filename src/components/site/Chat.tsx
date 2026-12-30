@@ -232,7 +232,7 @@ export default function Chat({ at, here, home, tips, setTips, close, ping }: {
   };
 
   if (!at) return null;
-  const chips = all.length <= 1 && !gate;
+  const chips = !gate && !wait && !all.some((l) => l.who === "me");
 
   return createPortal(
     <div data-chat="" role="dialog" aria-label={tx("chat.title")} className="fixed inset-0 z-[52] max-md:bg-night/0 md:pointer-events-none">

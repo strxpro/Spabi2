@@ -120,7 +120,8 @@ function insert(s: State, table: string, body: Row[], q: URLSearchParams, merge:
     out.push(row);
   }
   // demo nie rośnie bez końca
-  if (T.length > 4000) s.t[table] = T.slice(-3000);
+  const cap = table === "outbox" ? 60 : 4000;
+  if (T.length > cap) s.t[table] = T.slice(-Math.round(cap * 0.75));
   return out;
 }
 

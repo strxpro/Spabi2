@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, isAuthorized } from "@/lib/adminServer";
 import { applyPending, closePending, getPending, runAgent, type AgentResult } from "@/lib/bot/agent";
 import { aiConfigured, transcribe } from "@/lib/bot/groq";
-import { buildReport, runTool } from "@/lib/bot/tools";
+import { runTool } from "@/lib/bot/tools";
+import { buildReport } from "@/lib/report";
 import {
   adminChatIds,
   answerCallback,

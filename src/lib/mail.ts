@@ -103,10 +103,10 @@ export const replyMail = (origin: string, lang: Locale, text: string): Mail => (
 /** Czy strona potrafi teraz wysłać e-mail (własna skrzynka albo Make). */
 export const canMail = () => directMail() || Boolean(process.env.NEXT_PUBLIC_MAKE_ORDER_WEBHOOK);
 
-/** Wysyła i zostawia ślad w panelu. W demo nic nie wychodzi, e-mail widać tylko w panelu. */
-export async function sendMail(db: SupabaseClient, to: string, m: Mail): Promise<boolean> {
+/** Wysyła i zostawia ślad w panelu (`bare` = bez treści, gdy ten sam e-mail już tam jest). W demo nic nie wychodzi, e-mail widać tylko w panelu. */
+export async function sendMail(db: SupabaseClient, to: string, m: Mail, bare = false): Promise<boolean> {
   const ok = DEMO && !canMail() ? true : await dispatch({ event: `site-${m.kind}`, email: to, emailSubject: m.subject, emailHtml: m.html }).catch(() => false);
   // kod jest tajny, więc w archiwum zostaje bez treści
-  await db.from("outbox").insert({ kind: m.kind, to_email: to, subject: m.kind === "code" ? "Codice" : m.subject, html: m.kind === "code" ? null : m.html, status: DEMO && !canMail() ? "demo" : ok ? "sent" : "error" });
+  await db.from("outbox").insert({ kind: m.kind, to_email: to, subject: m.kind === "code" ? "Codice" : m.subject, html: m.kind === "code" || bare ? null : m.html, status: DEMO && !canMail() ? "demo" : ok ? "sent" : "error" });
   return ok;
 }
