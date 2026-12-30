@@ -10,7 +10,7 @@ import { samples } from "./samples";
 export type Row = Record<string, unknown>;
 export type State = { v?: number; seq: number; t: Record<string, Row[]> };
 /** Podniesienie numeru zaczyna demo od nowa z aktualną kartą i przykładami. */
-const SEED = 3;
+const SEED = 4;
 
 const PATH = "demo/db.json";
 const onBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
@@ -66,7 +66,6 @@ export async function readState(fresh = false): Promise<State> {
   return G.__spabiDemo.s;
 }
 
-export const demoEtag = () => G.__spabiDemo?.etag;
 
 type Job = { change: (s: State) => unknown; ok: (v: unknown) => void; bad: (e: unknown) => void };
 const jobs: Job[] = [];

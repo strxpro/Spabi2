@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
  */
 let here = "top";
 let raf = 0;
+let bg = "";
 const subs = new Set<() => void>();
 const TONE = /zone-(night|red|dough|basil)/;
 
@@ -18,7 +19,8 @@ function look() {
   const line = Math.min(window.innerHeight * 0.45, 340);
   for (const e of document.querySelectorAll<HTMLElement>("[data-stop]")) if (e.getBoundingClientRect().top <= (e.id === "menu" ? 90 : line)) cur = e;
   const tone = cur?.closest(".zone")?.className.match(TONE)?.[1] ?? "night";
-  document.documentElement.style.backgroundColor = `var(--color-${tone})`;
+  // tylko przy zmianie strefy: zapis stylu w każdej klatce kosztowałby przeliczanie całej strony
+  if (tone !== bg) document.documentElement.style.backgroundColor = `var(--color-${(bg = tone)})`;
   const id = cur?.id ?? "top";
   if (id === here) return;
   here = id;
@@ -40,6 +42,7 @@ function sub(f: () => void) {
     window.removeEventListener("resize", ask);
     cancelAnimationFrame(raf);
     raf = 0;
+    bg = "";
     document.documentElement.style.backgroundColor = "";
   };
 }

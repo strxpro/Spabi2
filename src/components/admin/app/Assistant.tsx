@@ -35,6 +35,7 @@ export default function Assistant({ start }: { start?: string }) {
   const [pic, setPic] = useState<{ file: File; url: string } | null>(null);
   const [rec, setRec] = useState(false);
   const [level, setLevel] = useState(0);
+  const [slow, setSlow] = useState(false);
   const v = useRef("");
   const mr = useRef<MediaRecorder | null>(null);
   const stop = useRef<() => void>(() => {});
@@ -51,6 +52,14 @@ export default function Assistant({ start }: { start?: string }) {
   }, 2600);
 
   useEffect(() => () => stop.current(), []);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), 5000);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [busy]);
   useEffect(() => {
     const n = (lines?.length ?? 0) + (busy ? 1 : 0) + (sent ? 1 : 0);
     if (n > seen.current) requestAnimationFrame(() => end.current?.scrollIntoView({ block: "end", behavior: seen.current ? "smooth" : "auto" }));
@@ -187,6 +196,7 @@ export default function Assistant({ start }: { start?: string }) {
           {busy && (
             <motion.div key="busy" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex w-fit items-center gap-1.5 rounded-[1.15rem] rounded-bl-[.3rem] bg-white px-4 py-4">
               {[0, 1, 2].map((i) => <span key={i} className="hop h-2 w-2 rounded-full bg-red" style={{ animationDelay: `${i * 0.13}s` }} />)}
+              {slow && <motion.span initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className="ml-1.5 font-semibold">Controllo punto per punto…</motion.span>}
             </motion.div>
           )}
         </AnimatePresence>

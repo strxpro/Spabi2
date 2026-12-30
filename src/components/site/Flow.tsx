@@ -44,7 +44,17 @@ function Zone({ from, tone, to, children }: { from?: Tone; tone: Tone; to?: Tone
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => el.toggleAttribute("data-idle", !e.isIntersecting), { rootMargin: "120px 0px" });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        for (const a of el.getAnimations({ subtree: true })) {
+          // tylko ruchy bez końca (para, składniki, lampy); jednorazowe mają się po prostu dokończyć
+          if (!("animationName" in a) || a.effect?.getTiming().iterations !== Infinity) continue;
+          if (e.isIntersecting) a.play();
+          else a.pause();
+        }
+      },
+      { rootMargin: "120px 0px" }
+    );
     io.observe(el);
     return () => io.disconnect();
   }, []);

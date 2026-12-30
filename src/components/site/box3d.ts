@@ -122,13 +122,31 @@ const spring = (x: number, k: number, c: number) => ({
   snap() { this.x = this.to; this.v = 0; },
 });
 
+/** Oddaje głos przeglądarce: budowa sceny idzie w krótkich krokach, więc przewijanie nie staje. */
+const breathe = () => new Promise<void>((ok) => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (s?.yield) void s.yield().then(ok);
+  else setTimeout(ok, 0);
+});
+/** Kiedy strona ostatnio się przewijała: w ruchu pudełko odpuszcza, bo i tak nikt nie widzi szczegółów. */
+let moved = 0;
+/** Czeka na chwilę spokoju, ale nie dłużej niż `max`. */
+const calm = async (max: number) => {
+  const t0 = performance.now();
+  while (performance.now() - moved < 160 && performance.now() - t0 < max) await new Promise((r) => setTimeout(r, 60));
+};
+
 export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement; logo: string; pizza: string; bits: string[]; tops: Record<"name" | "phone" | "email" | "body", string>; reduce: boolean; ink: string; red: string; font: string }): Promise<Box> {
+  const onMove = () => { moved = performance.now(); };
+  window.addEventListener("scroll", onMove, { passive: true });
+  await calm(4000);
   const gl = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFSoftShadowMap;
   const [logo, pizza] = await Promise.all([load(o.logo), load(o.pizza)]);
   await document.fonts?.load(`700 40px ${o.font}`).catch(() => null);
+  await breathe();
 
   const scene = new Scene();
   const cam = new PerspectiveCamera(30, 1, 0.1, 60);
@@ -157,6 +175,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   const inner = keep(new MeshStandardMaterial({ map: keep(tex(kraft(512, "#dcb482").c)), roughness: 0.95 }));
   const root = new Group();
   scene.add(root);
+  await breathe();
 
   // cień na stole
   const floor = mesh(new PlaneGeometry(16, 16), keep(new ShadowMaterial({ opacity: 0.26, color: new Color("#4a1a08") })), false);
@@ -187,6 +206,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   sheet.position.y = T + 0.006;
   root.add(sheet);
 
+  await breathe();
   // pizza w ośmiu kawałkach
   let px: ImageData | null = null;
   let pizzaMap: Texture | null = null;
@@ -202,8 +222,10 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   }
   const dough = keep(new MeshStandardMaterial({ map: pizzaMap, color: pizzaMap ? 0xffffff : 0xd9973f, roughness: 0.62, side: DoubleSide }));
   const UP = new Vector3(0, 1, 0);
+  const cuts: BufferGeometry[] = [];
+  for (let n = 0; n < N; n++) { await breathe(); cuts.push(slice(n, px)); }
   const slices = Array.from({ length: N }, (_, n) => {
-    const m = mesh(slice(n, px), dough);
+    const m = mesh(cuts[n], dough);
     const y = spring(0, 210, 13);
     root.add(m);
     const a = ((n + 0.5) / N) * Math.PI * 2;
@@ -234,6 +256,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   lid.position.set(0, H + 0.01, -S / 2);
   root.add(lid);
   const L = S + 0.12;
+  await breathe();
   const print = kraft(1024, "#c8965c");
   if (logo) {
     const w = 800, h = (w * logo.height) / logo.width;
@@ -255,7 +278,9 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   flap(L, T, 0, L, [card, card, card, card, card, inner]);
   flap(T, L, -L / 2, L / 2, [inner, card, card, card, card, card]);
   flap(T, L, L / 2, L / 2, [card, inner, card, card, card, card]);
+  await breathe();
   const note = kraft(1024, "#e3bd8c");
+  await breathe();
   const blank = note.g.getImageData(0, 0, 1024, 1024);
   const noteMap = keep(tex(note.c, 8));
   const letter = mesh(new PlaneGeometry(S * 0.98, S * 0.98), keep(new MeshStandardMaterial({ map: noteMap, roughness: 0.95 })), false);
@@ -304,6 +329,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   lid.add(sticker);
   const press = spring(3, 190, 15);
 
+  await breathe();
   // para znad pizzy
   const puff = document.createElement("canvas");
   puff.width = puff.height = 128;
@@ -580,11 +606,15 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
     }
     // gdy nic się nie dzieje, pudełko tylko lekko się kołysze: wtedy starcza co druga klatka (bateria)
     const busy = from !== null || time < lively || shake > 0 || bits.some((b) => b.m.visible);
-    if (busy || (tick ^= 1)) draw();
+    // strona w ruchu: rysujemy co trzecią klatkę, a cień liczymy tylko wtedy, gdy coś naprawdę się rusza
+    const glide = from === null && now - moved < 140;
+    tick = (tick + 1) % 6;
+    gl.shadowMap.needsUpdate = busy && !glide ? true : tick === 0;
+    if (glide ? tick % 3 === 0 : busy || tick % 2 === 0) draw();
     if (seen) raf = requestAnimationFrame(frame);
   };
   const wake = () => { if (!raf && seen && !o.reduce) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const still = () => { for (const s of [hinge, hop, turn, drag, view, ...slices.map((x) => x.y), ...tops.map((x) => x.y)]) s.snap(); for (const f of flakes) f.y = 0; root.rotation.y = -0.16 * (1 - view.x) + drag.x; draw(); };
+  const still = () => { gl.shadowMap.needsUpdate = true; for (const s of [hinge, hop, turn, drag, view, ...slices.map((x) => x.y), ...tops.map((x) => x.y)]) s.snap(); for (const f of flakes) f.y = 0; root.rotation.y = -0.16 * (1 - view.x) + drag.x; draw(); };
 
   const size = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -625,7 +655,14 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
   o.hand.addEventListener("pointerup", out);
   o.hand.addEventListener("pointercancel", out);
 
+  // programy cieni i tekstury przygotowane zawczasu, po kawałku: pierwsza klatka już nie przycina
+  place();
+  await gl.compileAsync(scene, cam).catch(() => null);
+  for (const t of trash) if ((t as Texture).isTexture && (t as Texture).image) { await breathe(); gl.initTexture(t as Texture); }
+  await calm(900);
+  gl.shadowMap.needsUpdate = true;
   size();
+  gl.shadowMap.autoUpdate = false;
 
   return {
     set(n) {
@@ -672,6 +709,7 @@ export async function mountBox(canvas: HTMLCanvasElement, o: { hand: HTMLElement
       if (o.reduce) still(); else wake();
     },
     dispose() {
+      window.removeEventListener("scroll", onMove);
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

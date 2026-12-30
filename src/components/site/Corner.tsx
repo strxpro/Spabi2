@@ -174,7 +174,7 @@ export default function Corner() {
                 e.preventDefault();
                 act(cta.act, e.currentTarget);
               }}
-              className={`${skin} btn min-w-0 flex-1 overflow-hidden rounded-[1.1rem] !px-4 text-[1.08rem] transition-[background-color,color] duration-500 sm:max-w-[21rem]`}
+              className={`${skin} btn min-w-0 flex-1 overflow-hidden rounded-[1.1rem] !px-3 text-[clamp(.93rem,4.5vw,1.08rem)] transition-[background-color,color] duration-500 sm:max-w-[21rem]`}
               style={{ "--btn": cta.bg, "--btn-ink": cta.ink } as React.CSSProperties}
             >
               {/* napis przewija się jak tablica z kursami, gdy zmienia się sekcja */}

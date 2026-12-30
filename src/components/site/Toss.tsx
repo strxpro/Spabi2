@@ -61,7 +61,7 @@ export default function Toss({ tone }: { tone: string }) {
       {(SETS[tone] ?? []).map(([src, x, y, size, d, s], i) => (
         <span key={i} className="bit absolute block will-change-transform" data-d={d} data-s={s} style={{ left: `${x}%`, top: `${y}%`, width: `calc(${size}rem * var(--bit, 1))`, marginLeft: `calc(${-size / 2}rem * var(--bit, 1))` }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${I}${src}.webp`} alt="" loading="lazy" width={220} height={220} className="bob w-full" style={{ animationDelay: `${-i * 1.3}s`, animationDuration: `${5 + d * 2}s`, filter: `drop-shadow(0 ${Math.round(4 + d * 5)}px ${Math.round(4 + d * 6)}px rgb(50 6 8 / .3))${d < 0.55 ? " blur(1px)" : ""}` }} />
+          <img src={`${I}${src}.webp`} alt="" loading="lazy" width={220} height={220} className="bob w-full" style={{ animationDelay: `${-i * 1.3}s`, animationDuration: `${5 + d * 2}s`, filter: d >= 1 ? `drop-shadow(0 ${Math.round(4 + d * 5)}px ${Math.round(4 + d * 6)}px rgb(50 6 8 / .3))` : undefined }} />
         </span>
       ))}
     </div>

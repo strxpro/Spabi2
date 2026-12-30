@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyChatId } from "./telegram";
 import { chat, type ChatMsg, type ChatPart } from "./groq";
-import { applyEdits, planItems, type PlanEdit, type PlanItem } from "./plan";
+import { applyEdits, planItems, trimPlan, type PlanEdit, type PlanItem } from "./plan";
 import { MUTATING, previewCalls, runTool, TOOLS, type PlannedCall, type ToolCtx } from "./tools";
 
 /**
@@ -311,6 +311,10 @@ export async function runAgent(opts: {
     if (!plan.length) plan = first;
   }
 
+  if (plan.length) {
+    plan = await trimPlan(db, plan);
+    if (!plan.length) answer = "È già così sul sito, non serve cambiare niente.";
+  }
   if (plan.length) {
     // nowy plan zastępuje stary (np. po „✏️ Modifica")
     await closePending(db, chatId, "CANCELLED");

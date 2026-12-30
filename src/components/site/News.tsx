@@ -121,7 +121,7 @@ export default function News() {
                           {/* ptaszek kreślony jak długopisem, wychodzi poza kratkę */}
                           <motion.path d="M7 14.5l5 6L25 3.5" stroke="var(--color-red)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" initial={false} animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={{ duration: 0.28, ease: "easeOut" }} />
                         </svg>
-                        <span className={`transition-opacity duration-300 ${on ? "" : "opacity-55"}`}>{tx(`news.t.${k}`)}</span>
+                        <span className={`transition-opacity duration-300 ${on ? "" : "opacity-80"}`}>{tx(`news.t.${k}`)}</span>
                       </button>
                     </li>
                   );

@@ -34,7 +34,28 @@ Zdjęcia w `public/img/dish` są **wygenerowane komputerowo** na podstawie skła
 
 Kolejność: wybór gościa (flaga) → język telefonu → kraj połączenia (nagłówek Vercela `x-vercel-ip-country`) → angielski. Język telefonu jest przed krajem, bo Polak na wakacjach łączy się z Włoch.
 
-Kolejność: hero, opis, menu, głód, kontakt, dojazd, stopka.
+Kolejność: hero, opis, menu, głód, nowości, kontakt, dojazd, stopka.
+
+## Czat dla gości
+
+- Rozmówca zna menu, ceny, alergeny, godziny i dojazd. Fakty bierze z żywej bazy, danie z odpowiedzi otwiera się w menu (`src/lib/guest/brain.ts`).
+- Dymek pojawia się po chwili w jednym miejscu, ma tekst dobrany do sekcji i wyrasta z przycisku. Zamknięcie pyta: tylko ten czy więcej nie pokazywać (`site/Corner.tsx`, `site/Chat.tsx`).
+- Po trzech wiadomościach prosi o e-mail i kod. Rozmowa z innego telefonu łączy się wtedy z poprzednią (`src/lib/guest/core.ts`).
+- Bez klucza AI odpowiadają gotowe reguły w sześciu językach.
+- Sąsiedni przycisk zmienia się razem z sekcją.
+
+## Panel
+
+`/admin` to prosta aplikacja na telefon: Oggi, Menù, asystent, Persone, Sito i szukanie we wszystkim (`src/components/admin/app`). Poprzedni panel jest pod `/admin/classico`.
+
+- Asystent i bot na Telegramie mają jedną wspólną historię, także głosówki.
+- Długa prośba zamienia się w listę punktów: edytuj, anuluj, potwierdź. Danie bez zdjęcia dostaje pasujące z menu albo pizzę złożoną ze składników, z podpisem „zdjęcie poglądowe" (`src/lib/autoPhoto.ts`).
+- Bot na `/admin` wysyła jednorazowy link do logowania, ważny 10 minut.
+- Raporty: dni, godzina i zawartość w Sito → Rapporti. Wysyła je `/api/cron`.
+
+## Wersja demo
+
+`NEXT_PUBLIC_DEMO=1` odcina stronę od prawdziwej bazy. Dane leżą w jednym pliku (na Vercelu prywatny Blob), osoby i liczby są przykładowe, hasło do panelu to `123`, a e-maile nie wychodzą, tylko widać je na ekranie. **Nie włączaj tego na prawdziwej stronie.** Zmiana liczby `SEED` w `src/lib/demo/store.ts` przywraca czyste demo.
 
 ## Gdzie co zmienić
 
@@ -47,7 +68,7 @@ Kolejność: hero, opis, menu, głód, kontakt, dojazd, stopka.
 | Teksty domyślne w 6 językach | `src/content/registry.ts` |
 | Kolory domyślne | `src/content/model.ts` i `src/app/globals.css` |
 
-Zmiany treści zapisują się w tabeli `site_settings` pod kluczami `site_content` i `site_content_prev` (kopia do cofnięcia). Migracja nie jest potrzebna.
+Zmiany treści zapisują się w tabeli `site_settings` pod kluczami `site_content` i `site_content_prev` (kopia do cofnięcia). Treści nie wymagają migracji. Czat, newsletter, statystyki, etykiety „nowość/okazja" i raporty potrzebują `supabase/migrations/0018_spabi2.sql` (tylko dodaje, niczego nie zmienia ani nie usuwa).
 
 ## Uruchomienie
 
@@ -61,13 +82,14 @@ Zmienne środowiskowe: `.env.example`.
 
 ## Przełączenie ze starej strony
 
-1. Vercel: zaimportuj to repozytorium i przepisz zmienne ze starego projektu.
-2. Sprawdź stronę i `/admin` na adresie `*.vercel.app`.
-3. Przenieś domenę `spabinext.com` na nowy projekt.
-4. Otwórz `https://www.spabinext.com/api/telegram/setup?secret=HASŁO`. Bot zacznie słuchać nowej strony i będzie umiał zmieniać teksty, godziny i kolory.
+1. Vercel: zaimportuj to repozytorium i przepisz zmienne ze starego projektu. Ustaw mocne `ORDER_ADMIN_SECRET` i `CRON_SECRET`, bez `NEXT_PUBLIC_DEMO`.
+2. Supabase → SQL Editor: uruchom `supabase/migrations/0018_spabi2.sql`.
+3. Sprawdź stronę i `/admin` na adresie `*.vercel.app`.
+4. Przenieś domenę `spabinext.com` na nowy projekt.
+5. Otwórz `https://www.spabinext.com/api/telegram/setup?secret=HASŁO`. Bot zacznie słuchać nowej strony i będzie umiał zmieniać teksty, godziny i kolory.
 
 Obie strony mają wspólną bazę: zmiana menu, cen albo blokady strony w jednym panelu działa w obu.
 
 ## Make
 
-Na razie działa jak dotąd. Po dodaniu `SMTP_USER` i `SMTP_PASS` e-maile z formularza, kody i powiadomienia idą prosto ze strony (`src/lib/dispatch.ts`). Przez Make nadal idą nowe zamówienia online i ich przyciski na Telegramie.
+Na razie działa jak dotąd. Po dodaniu `SMTP_USER` i `SMTP_PASS` e-maile z formularza, kody, newsletter i powiadomienia idą prosto ze strony (`src/lib/dispatch.ts`). Przez Make nadal idą nowe zamówienia online i ich przyciski na Telegramie.

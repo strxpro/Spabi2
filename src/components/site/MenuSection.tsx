@@ -548,7 +548,7 @@ function Dish({ cat, it, hint, n = 0, dish, setDish }: Open & { cat: MenuCategor
         {it.price && (
           <span className="self-start pt-3 text-right tabular-nums">
             <span className={`block whitespace-nowrap text-[1.08rem] font-bold ${it.oldPrice ? "text-red" : ""}`}>{euroPrice(it.price)}</span>
-            {it.oldPrice && <s className="block text-[0.92rem] opacity-55">{euroPrice(it.oldPrice)}</s>}
+            {it.oldPrice && <s className="block text-[0.92rem] opacity-80">{euroPrice(it.oldPrice)}</s>}
             {alt && <span className="block text-[0.85rem] opacity-60">{alt}</span>}
           </span>
         )}

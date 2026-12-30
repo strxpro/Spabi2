@@ -142,6 +142,20 @@ export async function planItems(db: SupabaseClient, calls: PlannedCall[]): Promi
   return out;
 }
 
+/** Wyrzuca „zmiany", które niczego nie zmieniają (np. usunięcie notatki, której nie ma). */
+export async function trimPlan(db: SupabaseClient, calls: PlannedCall[]): Promise<PlannedCall[]> {
+  const items = await planItems(db, calls);
+  const idle = items.filter((x) => x.kind === "edit" && !x.warn && !x.sub && x.fields.length > 0 && x.fields.every((f) => f.value === f.old || (f.k === "tag" && f.value === "none" && !f.old)));
+  if (!idle.length) return calls;
+  return applyEdits(
+    calls,
+    idle.filter((x) => {
+      const u = list(args(calls[x.i]).updates)[x.j] ?? {};
+      return u.photo_url === undefined && u.old_price === undefined;
+    }).map((x) => ({ i: x.i, j: x.j, remove: true }))
+  );
+}
+
 /** Nanosi ręczne poprawki na zapisany plan. Usunięte pozycje znikają, reszta zostaje jak była. */
 export function applyEdits(calls: PlannedCall[], edits: PlanEdit[]): PlannedCall[] {
   const at = (i: number, j: number) => edits.find((e) => e.i === i && e.j === j);
