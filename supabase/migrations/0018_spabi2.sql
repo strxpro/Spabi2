@@ -82,6 +82,14 @@ create table if not exists public.admin_links (
   created_at timestamptz not null default now()
 );
 
+-- ── notatki o gościach (panel ich używał, ale w plikach brakowało tabeli) ──
+create table if not exists public.guest_notes (
+  guest_key  text primary key,
+  note       text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table public.guest_notes enable row level security;
+
 -- Wszystko powyżej czyta i zapisuje wyłącznie serwer strony (service_role).
 alter table public.guest_chats      enable row level security;
 alter table public.guest_chat_lines enable row level security;

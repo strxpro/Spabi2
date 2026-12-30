@@ -61,10 +61,11 @@ export async function POST(request: Request) {
     made = db.from("guest_chats").insert(row);
     c = { ...row, email: null, verified_at: null };
   }
-  if (!c.verified_at && c.msgs >= FREE) return Response.json({ ok: false, error: "email", gate: true, token: c.token }, { status: 402 });
-
   const { data: past } = fresh ? { data: [] } : await db.from("guest_chat_lines").select("role,body,created_at").eq("chat_id", c.id).order("id", { ascending: false }).limit(80);
   const lines = ((past ?? []) as { role: "user" | "assistant" | "owner"; body: string; created_at: string }[]).reverse();
+  // licznik z samych wiadomości: nie rozjedzie się, gdy ktoś pisze szybciej, niż zapisuje się rozmowa
+  const sent = Math.max(c.msgs, lines.filter((l) => l.role === "user").length);
+  if (!c.verified_at && sent >= FREE) return Response.json({ ok: false, error: "email", gate: true, token: c.token }, { status: 402 });
   const day = Date.now() - 86_400_000;
   if (lines.filter((l) => l.role === "user" && Date.parse(l.created_at) > day).length >= PER_DAY) return Response.json({ ok: false, error: "limit", token: c.token }, { status: 429 });
 
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
     if (m?.error) return false;
     return !(await db.from("guest_chat_lines").insert(add)).error;
   })();
-  const msgs = c.msgs + 1;
+  const msgs = sent + 1;
   const touch = (extra: Record<string, unknown> = {}) => db.from("guest_chats").update({ msgs, lang, unread: c.unread + 1, last_at: new Date().toISOString(), ...extra }).eq("id", c.id);
   const gate = !c.verified_at && msgs >= FREE;
 

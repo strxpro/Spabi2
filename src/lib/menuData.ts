@@ -116,7 +116,7 @@ export const MENU: MenuCategory[] = [
       { name: "Bruciaculo", price: "13,00", ing: ["pomodoro", "mozzarella", "salsiccia-piccante", "nduja", "pomodorini", "olio-piccante"], allergens: [1, 7] },
       { name: "Classico", price: "10,00", ing: ["pomodoro", "mozzarella", "prosciutto-cotto", "funghi"], allergens: [1, 7] },
       { name: "Sfilatino", price: "15,00", ing: ["mozzarella", "straccetti-cavallo", "pecorino", "pomodorini", "emulsione-aglio-prezzemolo"], allergens: [1, 7] },
-      { name: "Rico", price: "12,00" },
+      { name: "Rico", note: "Mozzarella, Ricotta, Friarielli, prosciutto cotto", price: "12,00" },
     ],
   },
   {
