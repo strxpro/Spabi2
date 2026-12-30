@@ -6,6 +6,7 @@ import { notifyAdmins } from "@/lib/bot/notify";
 import { esc } from "@/lib/bot/telegram";
 import { answer } from "@/lib/guest/brain";
 import { bump, langOf, newToken, str, tooFast } from "@/lib/guest/core";
+import { speaks } from "@/lib/guest/speaks";
 import { loadSite } from "@/lib/siteServer";
 
 /**
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const text = str(b.text, 500);
   const section = str(b.section, 24);
-  const lang = langOf(b.lang);
+  const page = langOf(b.lang);
   if (!text) return Response.json({ ok: false, error: "empty" }, { status: 400 });
   const site = await loadSite();
   if (site.gate || site.content.sections?.chat === false) return Response.json({ ok: false, error: "off" }, { status: 403 });
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   let made: PromiseLike<{ error: unknown }> | null = null;
   if (!c) {
     const row = {
-      id: randomUUID(), token: newToken(), lang, msgs: 0, unread: 0, human: false,
+      id: randomUUID(), token: newToken(), lang: page, msgs: 0, unread: 0, human: false,
       country: request.headers.get("x-vercel-ip-country"), device: /mobi|iphone|android/i.test(request.headers.get("user-agent") ?? "") ? "phone" : "desk", last_at: now,
     };
     made = db.from("guest_chats").insert(row);
@@ -68,6 +69,9 @@ export async function POST(request: Request) {
   if (!c.verified_at && sent >= FREE) return Response.json({ ok: false, error: "email", gate: true, token: c.token }, { status: 402 });
   const day = Date.now() - 86_400_000;
   if (lines.filter((l) => l.role === "user" && Date.parse(l.created_at) > day).length >= PER_DAY) return Response.json({ ok: false, error: "limit", token: c.token }, { status: 429 });
+
+  // odpowiadamy w języku pytania, nawet gdy strona jest ustawiona na inny
+  const lang = speaks([text, ...lines.filter((l) => l.role === "user").slice(-3).reverse().map((l) => l.body)], page);
 
   // dymek, od którego zaczęła się rozmowa, jest jej pierwszym zdaniem
   const tip = str(b.tip, 200);
