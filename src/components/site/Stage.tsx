@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { preload } from "react-dom";
 import type Lenis from "lenis";
-import { chomp, eat, PIZZA_BITES, type Bite } from "@/lib/bite";
+import { DEFAULT_IMAGES } from "@/content/model";
 import { ScrollTrigger } from "@/lib/gsap";
 import { registerLenis } from "@/lib/smoothScroll";
 import { useSite } from "@/lib/MenuProvider";
@@ -11,11 +12,12 @@ import { useSite } from "@/lib/MenuProvider";
 /**
  * SCENA: ekran ładowania i przejście „Głodny…?".
  *
- * Ładowanie: pizza znika kęs po kęsie (tyle kęsów, ile strony już się wczytało),
- * a na końcu ktoś zjada cały ekran i pod spodem zapalają się światła werandy.
+ * Ładowanie: kawałki pizzy znikają z talerza, dopóki strona się wczytuje. To czysty HTML i CSS z serwera,
+ * więc rusza razem z pierwszym obrazem, zanim przyjdzie JavaScript, i nie szarpie, gdy telefon jest zajęty.
+ * Na końcu ktoś zjada cały ekran od dołu, trzema kęsami, a pod spodem zapalają się światła werandy.
  * Przejście: sos rozlewa się od dotkniętego przycisku, pada słowo „Głodny…?",
  * strona skacze pod spodem i ekran znowu zostaje zjedzony.
- * Jedno płótno 2D, jedna pętla rAF, zero wideo.
+ * Cały ruch to transform i przezroczystość: robi go karta graficzna, a nie wątek, który ładuje stronę.
  */
 
 type StageCtx = {
@@ -30,8 +32,10 @@ type StageCtx = {
 const Ctx = createContext<StageCtx>({ ready: true, go: () => {}, glide: () => {}, lock: () => {} });
 export const useStage = () => useContext(Ctx);
 
-type Crumb = { x: number; y: number; vx: number; vy: number; r: number; c: string; life: number };
 const CRUMBS = ["#c98a3c", "#8a4b1c", "#e8b866", "#d5121e", "#fff6e8", "#3f7d3a"];
+/** Kęsy na dolnym brzegu arkusza: [środek, promień] w % szerokości ekranu. */
+const BITES: [number, number][] = [[9, 15], [35, 17], [63, 16], [90, 15]];
+const LIGHT = "/img/pizza-load.webp";
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -45,7 +49,7 @@ const top = (hash: string) => {
 };
 
 export default function Stage({ children }: { children: React.ReactNode }) {
-  const { tx, img } = useSite();
+  const { tx, img, locale } = useSite();
   const pathname = usePathname();
   const panel = pathname?.startsWith("/admin") || pathname?.startsWith("/strx");
   const [ready, setReady] = useState(false);
@@ -54,9 +58,10 @@ export default function Stage({ children }: { children: React.ReactNode }) {
   const [word, setWord] = useState<"hungry" | "ready">("hungry");
   const [say, setSay] = useState<string | null>(null);
 
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const cover = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const pie = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLParagraphElement>(null);
+  const bits = useRef<HTMLDivElement>(null);
   const lenis = useRef<Lenis | null>(null);
   const busy = useRef(true);
 
@@ -115,76 +120,37 @@ export default function Stage({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("spabi-scroll-lock", h);
   }, [lock]);
 
-  /** Ekran zjadany kęsami. `under` maluje to, co jest zjadane. */
-  const eatScreen = useCallback(async (under: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
-    const cv = canvas.current;
-    const c = cv?.getContext("2d");
-    if (!cv || !c) return;
-    const w = cv.width;
-    const h = cv.height;
-    const m = Math.max(w, h);
-    // kolejne kęsy: z prawej, z dołu, z góry, na końcu środek
-    const seq: Bite[] = [
-      { x: w * 1.02, y: h * 0.3, r: m * 0.24, a: Math.PI },
-      { x: w * 0.82, y: h * 0.98, r: m * 0.27, a: -Math.PI * 0.6 },
-      { x: w * 0.42, y: h * 0.02, r: m * 0.29, a: Math.PI * 0.45 },
-      { x: w * 0.02, y: h * 0.66, r: m * 0.34, a: -0.2 },
-      { x: w * 0.55, y: h * 0.5, r: m * 0.46, a: Math.PI },
-      { x: w * 0.4, y: h * 0.5, r: m * 0.95, a: 0 },
-    ];
-    const step = 88;
-    const crumbs: Crumb[] = [];
-    let fired = -1;
-    await new Promise<void>((done) => {
-      const t0 = performance.now();
-      const frame = (now: number) => {
-        const t = now - t0;
-        const live = seq.map((b, i) => ({ b, k: i * step > t ? 0 : chomp((t - i * step) / 150) })).filter((x) => x.k > 0);
-        while (fired < live.length - 1) {
-          fired++;
-          const b = seq[fired];
-          for (let i = 0; i < 9; i++) {
-            const an = b.a + (Math.random() - 0.5) * 2.4;
-            crumbs.push({
-              x: b.x + Math.cos(an) * b.r, y: b.y + Math.sin(an) * b.r,
-              vx: (Math.random() - 0.5) * m * 0.0006, vy: -Math.random() * m * 0.0007,
-              r: m * (0.003 + Math.random() * 0.006), c: CRUMBS[i % CRUMBS.length], life: 1,
-            });
-          }
-        }
-        c.clearRect(0, 0, w, h);
-        c.save();
-        // lekkie szarpnięcie przy każdym kęsie
-        const j = Math.max(0, 1 - ((t % step) / step) * 1.6) * m * 0.004;
-        c.translate(fired % 2 ? j : -j, 0);
-        under(c, w, h);
-        c.restore();
-        eat(c, live);
-        for (const p of crumbs) {
-          p.x += p.vx * 16;
-          p.y += p.vy * 16;
-          p.vy += m * 0.0000028 * 16;
-          c.fillStyle = p.c;
-          c.beginPath();
-          c.arc(p.x, p.y, p.r, 0, 7);
-          c.fill();
-        }
-        if (t < seq.length * step + 420) requestAnimationFrame(frame);
-        else done();
-      };
-      requestAnimationFrame(frame);
+  /** Ekran zjadany od dołu trzema kęsami. Animację prowadzi przeglądarka, więc zajęta strona jej nie przycina. */
+  const eatScreen = useCallback(async () => {
+    const el = sheet.current;
+    if (!el) return;
+    [...(bits.current?.children ?? [])].forEach((c, i) => {
+      const n = i % 3, y = [70, 38, 6][n];
+      c.animate(
+        [
+          { opacity: 0, transform: `translate3d(0, ${y}svh, 0) scale(.6)` },
+          { opacity: 1, transform: `translate3d(${((i * 37) % 23) - 11}px, ${y - 3}svh, 0) scale(1)`, offset: 0.16 },
+          { opacity: 1, transform: `translate3d(${((i * 53) % 61) - 30}px, ${y + 14}svh, 0) rotate(${i * 50}deg)`, offset: 0.62 },
+          { opacity: 0, transform: `translate3d(${((i * 53) % 81) - 40}px, ${y + 44}svh, 0) rotate(${i * 95}deg)` },
+        ],
+        { duration: 820, delay: [20, 210, 400][n] + (i % 5) * 22, easing: "cubic-bezier(.3,.2,.7,1)", fill: "both" }
+      );
     });
-    c.clearRect(0, 0, w, h);
+    const y = (v: number, r = 0) => `translate3d(0, ${v}%, 0) rotate(${r}deg)`;
+    const run = el.animate(
+      [
+        { transform: y(0), easing: "cubic-bezier(.3,0,.1,1)" },
+        { transform: y(-31, -1.1), offset: 0.17, easing: "ease-out" },
+        { transform: y(-28, -0.6), offset: 0.27, easing: "cubic-bezier(.3,0,.1,1)" },
+        { transform: y(-63, 1.2), offset: 0.45, easing: "ease-out" },
+        { transform: y(-60, 0.6), offset: 0.56, easing: "cubic-bezier(.45,0,.4,1)" },
+        { transform: "translate3d(0, calc(-100% - 26vw), 0) rotate(0deg)" },
+      ],
+      { duration: 860, fill: "forwards" }
+    );
+    // karta w tle potrafi wstrzymać animację: ekran i tak ma się odsłonić
+    await Promise.race([run.finished.catch(() => {}), wait(1300)]);
   }, []);
-
-  const fit = () => {
-    const cv = canvas.current;
-    if (!cv) return 1;
-    const d = Math.min(1.5, window.devicePixelRatio || 1);
-    cv.width = Math.round(window.innerWidth * d);
-    cv.height = Math.round(window.innerHeight * d);
-    return d;
-  };
 
   /* ── ŁADOWANIE ── */
   useEffect(() => {
@@ -218,128 +184,27 @@ export default function Stage({ children }: { children: React.ReactNode }) {
     (async () => {
       document.documentElement.classList.add("locked");
       if (location.hash) history.scrollRestoration = "manual";
-      const loaded = new Promise<void>((r) => {
-        const cap = setTimeout(r, 6000);
-        const ok = () => void (document.fonts?.ready ?? Promise.resolve()).then(() => { clearTimeout(cap); r(); });
-        if (document.readyState === "complete") ok();
-        else window.addEventListener("load", ok, { once: true });
-      });
-      const cv = canvas.current;
-      const c = cv?.getContext("2d");
-      if (!cv || !c || reduced()) {
-        await loaded;
-        finish();
-        if (!dead) setShown(false);
-        clearTimeout(safety);
-        return;
-      }
-      fit();
-      const pizza = new Image();
-      pizza.src = img("pizza1");
-      await Promise.race([pizza.decode().catch(() => {}), wait(1800)]);
-      if (dead) return;
-
-      const pink = getComputedStyle(document.documentElement).getPropertyValue("--color-pink").trim() || "#ffcfc7";
-      const W = cv.width;
-      const H = cv.height;
-      const R = Math.min(W * 0.31, H * 0.2);
-      const cx = W / 2;
-      const cy = H * 0.42;
-      const plate = document.createElement("canvas");
-      plate.width = plate.height = Math.ceil(R * 2.1);
-      const pc = plate.getContext("2d")!;
-      const has = pizza.naturalWidth > 0;
-      const born: number[] = [];
-      const crumbs: Crumb[] = [];
-      let spin = 0;
-
-      const paint = (g: CanvasRenderingContext2D, w: number, h: number) => {
-        const now = performance.now();
-        g.fillStyle = pink;
-        g.fillRect(-20, -20, w + 40, h + 40);
-        if (!has) return;
-        const s = plate.width;
-        pc.clearRect(0, 0, s, s);
-        pc.drawImage(pizza, s / 2 - R, s / 2 - R, R * 2, R * 2);
-        eat(pc, born.map((t, i) => {
-          const b = PIZZA_BITES[i];
-          return { b: { x: s / 2 + b.x * R, y: s / 2 + b.y * R, r: b.r * R, a: b.a }, k: chomp((now - t) / 170) };
-        }));
-        const last = born.length ? now - born[born.length - 1] : 999;
-        const kick = Math.max(0, 1 - last / 160);
-        g.save();
-        g.translate(cx + kick * R * 0.05, cy);
-        g.rotate(spin);
-        g.scale(1 - kick * 0.05, 1 - kick * 0.05);
-        g.drawImage(plate, -s / 2, -s / 2);
-        g.restore();
-        for (const p of crumbs) {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += R * 0.0022;
-          p.life -= 0.012;
-          if (p.life <= 0) continue;
-          g.globalAlpha = Math.min(1, p.life * 2);
-          g.fillStyle = p.c;
-          g.beginPath();
-          g.arc(p.x, p.y, p.r, 0, 7);
-          g.fill();
-        }
-        g.globalAlpha = 1;
-      };
-
-      let run = true;
-      const loop = () => {
-        if (!run || dead) return;
-        spin += 0.0016;
-        paint(c, W, H);
-        requestAnimationFrame(loop);
-      };
-      loop();
-      if (cover.current) cover.current.style.background = "transparent";
-
-      const bite = () => {
-        const b = PIZZA_BITES[born.length];
-        if (!b) return;
-        born.push(performance.now());
-        const co = Math.cos(spin);
-        const si = Math.sin(spin);
-        for (let i = 0; i < 10; i++) {
-          const an = b.a + (Math.random() - 0.5) * 2;
-          const lx = (b.x + Math.cos(an) * b.r * 0.9) * R;
-          const ly = (b.y + Math.sin(an) * b.r * 0.9) * R;
-          crumbs.push({
-            x: cx + lx * co - ly * si, y: cy + lx * si + ly * co,
-            vx: (Math.random() - 0.5) * R * 0.03, vy: -Math.random() * R * 0.035,
-            r: R * (0.012 + Math.random() * 0.026), c: CRUMBS[i % CRUMBS.length], life: 1,
-          });
-        }
-      };
-
-      // druga wizyta w tej samej sesji: pizza jest już napoczęta
+      // druga wizyta w tej samej sesji trwa krócej
       let seen = false;
       try {
         seen = sessionStorage.getItem("spabi-seen") === "1";
         sessionStorage.setItem("spabi-seen", "1");
       } catch { /* tryb prywatny */ }
-      if (seen) for (let i = 0; i < 4; i++) born.push(-1000);
-
-      let done = false;
-      void loaded.then(() => { done = true; });
-      await wait(seen ? 80 : 280);
-      while (born.length < PIZZA_BITES.length && !dead) {
-        bite();
-        // trzy ostatnie kęsy czekają, aż strona naprawdę się wczyta
-        if (born.length === 5 && !done) await loaded;
-        await wait(born.length === PIZZA_BITES.length ? 220 : 160);
-      }
+      // czekamy tylko na to, co widać od razu: krój pisma i zdjęcia z pierwszego ekranu
+      const first = [...document.querySelectorAll<HTMLImageElement>("#top img")].map((im) => im.decode().catch(() => {}));
+      await Promise.race([Promise.all([document.fonts?.ready, ...first]), wait(5200)]);
+      const calm = reduced();
+      if (!calm) await wait(Math.max(0, (seen ? 650 : 1750) - performance.now()));
       if (dead) return;
       setWord("ready");
-      await wait(seen ? 140 : 340);
-      if (wordRef.current) wordRef.current.style.opacity = "0";
-      run = false;
+      if (!calm) {
+        // ostatni kęs: to, co zostało na talerzu, znika naraz
+        pie.current?.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.09) rotate(6deg)", opacity: 1, offset: 0.35 }, { transform: "scale(.2) rotate(-30deg)", opacity: 0 }], { duration: 340, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
+        await wait(seen ? 340 : 520);
+      }
+      if (dead) return;
       finish();
-      await eatScreen(paint);
+      if (!calm) await eatScreen();
       clearTimeout(safety);
       if (!dead) setShown(false);
     })();
@@ -376,108 +241,108 @@ export default function Stage({ children }: { children: React.ReactNode }) {
       setSay(say ?? null);
       setShown(true);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const cv = canvas.current;
-      const c = cv?.getContext("2d");
-      if (!cv || !c) {
+      const el = sheet.current;
+      if (!el) {
         busy.current = false;
         setShown(false);
         return jump();
       }
-      const d = fit();
-      const W = cv.width;
-      const H = cv.height;
-      const red = getComputedStyle(document.documentElement).getPropertyValue("--color-red").trim() || "#d5121e";
-      const ox = (from?.x ?? window.innerWidth / 2) * d;
-      const oy = (from?.y ?? window.innerHeight) * d;
-      const far = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)) * 1.15;
-      const lumps = Array.from({ length: 11 }, (_, i) => ({ a: (i / 11) * Math.PI * 2, s: 0.86 + ((i * 37) % 10) / 36 }));
-      await new Promise<void>((done) => {
-        const t0 = performance.now();
-        const f = (now: number) => {
-          const t = Math.min(1, (now - t0) / 400);
-          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-          c.clearRect(0, 0, W, H);
-          c.fillStyle = red;
-          // plama sosu: nierówny brzeg wygładzony krzywymi
-          c.beginPath();
-          const pts = lumps.map(({ a, s }) => [ox + Math.cos(a) * far * e * s * 1.2, oy + Math.sin(a) * far * e * s * 1.2]);
-          for (let i = 0; i <= pts.length; i++) {
-            const p = pts[i % pts.length];
-            const q = pts[(i + 1) % pts.length];
-            const mx = (p[0] + q[0]) / 2;
-            const my = (p[1] + q[1]) / 2;
-            if (i === 0) c.moveTo(mx, my);
-            else c.quadraticCurveTo(p[0], p[1], mx, my);
-          }
-          c.fill();
-          if (t < 1) requestAnimationFrame(f);
-          else done();
-        };
-        requestAnimationFrame(f);
-      });
-      const paint = (g: CanvasRenderingContext2D, w: number, h: number) => {
-        g.fillStyle = red;
-        g.fillRect(-20, -20, w + 40, h + 40);
-      };
-      paint(c, W, H);
-      // pełny kolor także pod płótnem: przy skoku o kilka ekranów telefon potrafi zgubić klatkę płótna
-      if (cover.current) cover.current.style.background = red;
+      const ox = from?.x ?? window.innerWidth / 2;
+      const oy = from?.y ?? window.innerHeight;
+      const far = Math.hypot(Math.max(ox, window.innerWidth - ox), Math.max(oy, window.innerHeight - oy)) + 20;
+      const spill = el.animate([{ clipPath: `circle(0px at ${ox}px ${oy}px)` }, { clipPath: `circle(${far}px at ${ox}px ${oy}px)` }], { duration: 400, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+      el.style.visibility = "visible";
+      await Promise.race([spill.finished.catch(() => {}), wait(900)]);
+      el.style.clipPath = "none";
+      spill.cancel();
       if (wordRef.current) wordRef.current.style.opacity = "1";
       jump();
       ScrollTrigger.refresh();
       jump();
       await wait(say === "" ? 120 : 460);
       if (wordRef.current) wordRef.current.style.opacity = "0";
-      if (cover.current) cover.current.style.background = "transparent";
-      await eatScreen(paint);
+      await eatScreen();
       setShown(false);
       busy.current = false;
     },
     [eatScreen]
   );
 
+  const light = img("pizza1") === DEFAULT_IMAGES.pizza1 ? LIGHT : img("pizza1");
+  if (!panel) {
+    // pizza i krój napisów jadą przed całą resztą: ekran ładowania jest gotowy od pierwszej klatki
+    preload(light, { as: "image", fetchPriority: "high" });
+    preload("/fonts/anybody-latin.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+    if (locale === "pl") preload("/fonts/anybody-latin-ext.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
+  const load = mode === "load";
+
   return (
     <Ctx.Provider value={{ ready, go, glide, lock }}>
-      {children}
+      {/* zasłona stoi w HTML przed stroną: inaczej przez chwilę widać ciemny lokal, zanim przyjdzie reszta pliku */}
       {shown && !panel && (
-        <div
-          ref={cover}
-          className="fixed inset-0 z-[100] touch-none overflow-hidden will-change-transform"
-          style={{ background: mode === "load" ? "var(--color-pink)" : "transparent" }}
-          role="status"
-          aria-label={tx("loader.hungry")}
-        >
-          <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
-          <p
-            ref={wordRef}
-            className="big pointer-events-none absolute inset-x-0 text-center text-[clamp(2.5rem,12vw,8rem)] transition-opacity duration-150"
-            style={
-              mode === "load"
-                ? { top: "68%", color: "var(--color-red)" }
-                : { top: "50%", transform: "translateY(-50%)", color: "var(--color-pink)", opacity: 0 }
-            }
-          >
-            <Stretch key={word + mode} text={mode === "jump" && say !== null ? say : tx(word === "hungry" ? "loader.hungry" : "loader.ready")} />
-          </p>
+        <div className={`${load ? "stage-bail" : ""} fixed inset-0 z-[100] touch-none overflow-hidden`} role="status" aria-label={tx("loader.hungry")}>
+          <div key={mode} ref={sheet} className="absolute inset-0 will-change-transform" style={{ color: load ? "var(--color-pink)" : "var(--color-red)", visibility: load ? undefined : "hidden" }}>
+            {/* arkusz jest trochę szerszy niż ekran, bo przy kęsach lekko się przechyla */}
+            <div className="absolute -inset-x-[6vw] -top-[12vw] bottom-0 bg-current" />
+            <Jaws />
+            {load && (
+              <div ref={pie} className="absolute left-1/2 top-[42%] aspect-square w-[min(62vw,40svh)] -translate-x-1/2 -translate-y-1/2" aria-hidden="true">
+                <div className="stage-spin absolute inset-0">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <span key={i} className="stage-cut absolute inset-0" style={{ clipPath: wedge(i), "--i": i, "--x": `${(Math.cos((i + 0.5) * STEP) * 11).toFixed(1)}%`, "--y": `${(Math.sin((i + 0.5) * STEP) * 11).toFixed(1)}%`, backgroundImage: `url("${light}"), radial-gradient(closest-side, #f3d9a6 0 34%, #cf3a22 60%, #c0392b 80%, #c98a3c 82%, #a8662a 97%, transparent 98%)` } as React.CSSProperties} />
+                  ))}
+                </div>
+              </div>
+            )}
+            <p
+              ref={wordRef}
+              className="big pointer-events-none absolute inset-x-0 text-center text-[clamp(2.5rem,12vw,8rem)] transition-opacity duration-150"
+              style={load ? { top: "68%", color: "var(--color-red)" } : { top: "50%", transform: "translateY(-50%)", color: "var(--color-pink)", opacity: 0 }}
+            >
+              <span key={word + mode} className="stage-word inline-block whitespace-nowrap" style={{ fontStretch: "104%" }}>
+                {mode === "jump" && say !== null ? say : tx(word === "hungry" ? "loader.hungry" : "loader.ready")}
+              </span>
+            </p>
+          </div>
+          <div ref={bits} aria-hidden="true" className="pointer-events-none absolute inset-0">
+            {Array.from({ length: 21 }, (_, i) => (
+              <span key={i} className="absolute top-0 opacity-0" style={{ left: `${4 + ((i * 47) % 92)}%`, width: 5 + ((i * 7) % 9), height: 5 + ((i * 5) % 8), background: CRUMBS[i % CRUMBS.length], borderRadius: i % 3 ? "45% 55% 50% 50%" : "2px" }} />
+            ))}
+          </div>
         </div>
       )}
+      {children}
     </Ctx.Provider>
   );
 }
 
-/** Napis, który przy wejściu rozciąga się jak ser. */
-function Stretch({ text }: { text: string }) {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setOn(true)));
-    return () => cancelAnimationFrame(id);
-  }, []);
+const STEP = Math.PI / 4;
+/** Ósma część koła jako wycinek: szerszy niż pizza, żeby skórka nie była przycięta. */
+const wedge = (i: number) => {
+  const p = [i, i + 0.5, i + 1].map((k) => `${(50 + Math.cos(k * STEP) * 76).toFixed(1)}% ${(50 + Math.sin(k * STEP) * 76).toFixed(1)}%`);
+  return `polygon(50% 50%, ${p.join(", ")})`;
+};
+
+/** Dolny brzeg arkusza: cztery kęsy ze śladami zębów. Rysuje się raz i jedzie razem z arkuszem. */
+function Jaws() {
   return (
-    <span
-      className="inline-block whitespace-nowrap"
-      style={{ fontStretch: on ? "104%" : "50%", transition: "font-stretch .7s cubic-bezier(.2,1.6,.4,1)" }}
-    >
-      {text}
-    </span>
+    <svg viewBox="0 0 100 25" className="absolute inset-x-0 top-full -mt-px block w-full overflow-visible" aria-hidden="true">
+      <defs>
+        <mask id="stage-bites" maskUnits="userSpaceOnUse" x="-6" y="0" width="112" height="25">
+          <rect x="-6" width="112" height="25" fill="#fff" />
+          {BITES.map(([x, r]) => (
+            <g key={x} fill="#000">
+              <circle cx={x} cy="25" r={r * 0.92} />
+              {Array.from({ length: 6 }, (_, k) => {
+                const a = Math.PI * (1.08 + k * 0.168);
+                return <circle key={k} cx={x + Math.cos(a) * r * 0.86} cy={25 + Math.sin(a) * r * 0.86} r={r * 0.25} />;
+              })}
+            </g>
+          ))}
+        </mask>
+      </defs>
+      <rect x="-6" width="112" height="25" fill="currentColor" mask="url(#stage-bites)" />
+    </svg>
   );
 }

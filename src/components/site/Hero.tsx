@@ -12,6 +12,7 @@ import Stars from "./Stars";
  * HERO = zdjęcie i logo klienta, rozcięte na warstwy.
  * Po ekranie ładowania weranda jest ciemna, a potem zapalają się kolejne okna, od drzwi w lewo.
  * Przy przewijaniu logo zachodzi za dach jak księżyc. Dotknięcie lokalu gasi światła, a gwiazdy świecą wtedy mocniej.
+ * Za dachem stoi ciepła łuna: miękka poświata i cienki blask wzdłuż krawędzi, który powoli oddycha.
  * Dwa przyciski leżą na ulicy, pod kciukiem.
  */
 
@@ -92,6 +93,7 @@ export default function Hero() {
         @keyframes lamp{0%{opacity:0}12%{opacity:.75}20%{opacity:.08}34%{opacity:.9}42%{opacity:.35}60%,100%{opacity:1}}
         @keyframes tremble{0%,91%,94%,96.5%,100%{opacity:1}92%{opacity:.45}95%{opacity:.7}}
         @keyframes drive{0%{transform:translateX(-60%);opacity:0}4%{opacity:1}25%{opacity:1}30%,100%{transform:translateX(230%);opacity:0}}
+        @keyframes glow{0%,100%{opacity:.78}50%{opacity:1}}
         @keyframes neon{0%{opacity:.1}10%{opacity:.9}16%{opacity:.15}30%{opacity:.75}36%{opacity:.25}55%,100%{opacity:1}}
       `}</style>
       <h1 className="sr-only">{tx("hero.h1")}</h1>
@@ -103,7 +105,7 @@ export default function Hero() {
       <Stars on={ready} bright={!lights} className="hero-sky z-0 h-[74svh]" />
 
       {/* logo: za dachem */}
-      <div className="hero-logo absolute inset-x-0 top-[15svh] z-0 mx-auto w-[min(96vw,41rem)] md:top-[9svh]">
+      <div className="hero-logo absolute inset-x-0 top-[17svh] z-0 mx-auto w-[min(94vw,41rem)] md:top-[11svh] lg:top-[5svh]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={img("logoNight")}
@@ -120,7 +122,7 @@ export default function Hero() {
       <div
         ref={rail}
         data-lenis-prevent-touch=""
-        className="hero-house noscroll absolute inset-x-0 bottom-0 z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-contain"
+        className="hero-house noscroll absolute inset-x-0 bottom-[min(3.6rem,8svh)] z-10 touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-contain pt-[26svh] lg:bottom-0"
       >
         <button
           type="button"
@@ -128,8 +130,16 @@ export default function Hero() {
           aria-pressed={lights}
           onClick={() => ready && setLights((v) => !v)}
           className="relative block cursor-pointer focus-visible:outline-offset-[-6px]"
-          style={{ width: "max(100vw, min(132svh, 1500px), 900px)", aspectRatio: "1600 / 683" }}
+          style={{ width: "max(100vw, min(84svh, 1500px), 600px)", aspectRatio: "1600 / 683" }}
         >
+          {/* łuna za budynkiem: rysuje się raz, zmienia się tylko jej przezroczystość */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 transition-opacity duration-[1400ms]" style={{ opacity: lights ? 1 : 0.22 }}>
+            <span className="absolute inset-0" style={{ animation: lights ? "glow 8s 2s ease-in-out infinite" : "none" }}>
+              <span className="absolute -inset-x-[6%] -top-[58%] bottom-[18%] bg-[radial-gradient(ellipse_50%_52%_at_52%_66%,rgb(255_178_96/.46),rgb(226_84_38/.2)_46%,transparent_74%)]" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img("facadeOff")} alt="" draggable={false} className="absolute inset-0 h-full w-full [filter:drop-shadow(0_-1px_5px_rgb(255_226_180/.75))_drop-shadow(0_-3px_22px_rgb(255_170_92/.6))]" />
+            </span>
+          </span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={img("facadeOff")} alt="" className="absolute inset-0 h-full w-full" draggable={false} fetchPriority="high" />
           {PANES.map(([a, b], i) => (
@@ -153,7 +163,7 @@ export default function Hero() {
       {/* co kilkanaście sekund ulicą przejeżdża samochód: światła omiatają werandę */}
       <div aria-hidden="true" className="pointer-events-none absolute bottom-[9svh] left-0 z-[10] h-[26svh] w-[70vw] mix-blend-screen md:w-[44vw]" style={{ background: "radial-gradient(ellipse 50% 42% at 50% 62%, rgb(255 226 170 / .5), rgb(255 190 110 / .16) 55%, transparent 72%)", opacity: 0, animation: ready ? "drive 15s 7s linear infinite" : "none" }} />
       {/* ulica gaśnie w czerń, na niej leżą przyciski */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[30svh] bg-gradient-to-t from-night via-night/75 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[11] h-[27svh] bg-gradient-to-t from-night from-[30%] via-night/70 via-[56%] to-transparent lg:h-[30svh] lg:from-0% lg:via-50%" />
       <div className="absolute inset-x-0 bottom-[calc(5.9rem+env(safe-area-inset-bottom))] z-20 mx-auto w-[min(calc(100vw-2.5rem),30rem)] [perspective:700px] md:bottom-[7rem]">
         <Banner on={ready} className="w-full" />
       </div>

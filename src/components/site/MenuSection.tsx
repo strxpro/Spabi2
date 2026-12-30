@@ -19,10 +19,12 @@ import { useReservation } from "@/lib/ReservationProvider";
 import Banner from "./Banner";
 import { Next, Pull } from "./bits";
 import GoodToKnow from "./GoodToKnow";
+import Sheet from "./Sheet";
 import { useStage } from "./Stage";
 
 /**
  * CAŁE MENU: pięć talerzy = pięć grup, pod nimi pasek z rozwijaną listą kategorii, filtrami i szukajką.
+ * Na telefonie lista kategorii i filtry wjeżdżają jako okno od dołu (Sheet.tsx).
  * Nic się nie przesuwa w bok. Szukajka działa po nazwie i składnikach, we wszystkich sześciu językach naraz.
  */
 
@@ -55,6 +57,9 @@ export default function MenuSection() {
   const [dish, setDish] = useState("");
   const [panel, setPanel] = useState<null | "list" | "filter" | "find">(null);
   const [f, setF] = useState<Filters>(NO_FILTERS);
+  /** Na telefonie filtry zbierają się tu, a menu zmienia się raz, po „Pokaż". */
+  const [draft, setDraft] = useState<Filters>(NO_FILTERS);
+  const [phone, setPhone] = useState(false);
   const [q, setQ] = useState("");
   const [stuck, setStuck] = useState(false);
   const sill = useRef<HTMLDivElement>(null);
@@ -149,7 +154,7 @@ export default function MenuSection() {
 
   // rozwinięty panel zamyka dotknięcie obok i Escape
   useEffect(() => {
-    if (panel !== "list" && panel !== "filter") return;
+    if (phone || (panel !== "list" && panel !== "filter")) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
     const out = (e: PointerEvent) => !bar.current?.contains(e.target as Node) && setPanel(null);
     window.addEventListener("keydown", key);
@@ -159,7 +164,7 @@ export default function MenuSection() {
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointerdown", out);
     };
-  }, [panel]);
+  }, [panel, phone]);
 
   // krótsza lista (filtr, szukanie) = wracamy na jej początek, inaczej ekran zostałby gdzieś pod menu
   useEffect(() => {
@@ -247,6 +252,8 @@ export default function MenuSection() {
     setTimeout(() => stage.glide(`#cat-${c.id}`), 90);
   };
   const flip = (k: "list" | "filter" | "find") => {
+    setPhone(window.innerWidth < 768);
+    setDraft(f);
     setPanel((p) => (p === k ? null : k));
     if (k === "find") {
       setQ("");
@@ -257,6 +264,74 @@ export default function MenuSection() {
     <button key={key} type="button" aria-pressed={active} onClick={fn} className={`min-h-11 rounded-[0.8rem] px-3.5 text-[0.98rem] font-bold transition-colors duration-200 ${active ? "bg-red text-white" : "bg-ink/[0.07] hover:bg-ink/[0.13]"}`}>
       {label}
     </button>
+  );
+
+  /** Lista kategorii i filtry: na komputerze rozwijają się pod paskiem, na telefonie wjeżdżają jako okno od dołu. */
+  const index5 = (
+    <>
+      {GROUPS.map((g, i) => (
+        <motion.div key={g} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+          <p className="flex items-center gap-2.5 text-red">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${GROUP_PHOTO[g]}-s.webp`} alt="" width={44} height={44} className="h-11 w-11 object-contain" />
+            <span className="big text-[1.5rem]">{tx(`menu.g.${g}`)}</span>
+          </p>
+          <ul className="mt-1.5">
+            {seen.filter((c) => groupOf(c.id) === g).map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => goCat(c)} aria-current={c === current ? "true" : undefined} className={`flex min-h-10 w-full items-baseline justify-between gap-3 border-b border-ink/10 py-2 text-left text-[1.05rem] font-semibold leading-snug hover:text-red ${c === current ? "text-red" : ""}`}>
+                  {catTitle(c.id, locale, c.title)}
+                  <span className="text-[0.85rem] tabular-nums opacity-50">{c.items.length}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </motion.div>
+      ))}
+    </>
+  );
+  const d = phone ? draft : f;
+  const set = (n: Filters) => (phone ? setDraft(n) : setF(n));
+  const n = phone && panel === "filter" ? menu.reduce((s, c) => s + (activeCount(d) && /^(aggiunt|sostituz)/.test(c.id) ? 0 : activeCount(d) ? c.items.filter((it) => passes(c, it, d)).length : c.items.length), 0) : total;
+  const picks = (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {tags.new > 0 && chip(d.only === "new", tx("menu.f.new"), () => set({ ...d, only: d.only === "new" ? "" : "new" }))}
+        {tags.offer > 0 && chip(d.only === "offer", tx("menu.f.offer"), () => set({ ...d, only: d.only === "offer" ? "" : "offer" }))}
+        {chip(d.noMeat, tx("menu.f.noMeat"), () => set({ ...d, noMeat: !d.noMeat }))}
+        {chip(d.noFish, tx("menu.f.noFish"), () => set({ ...d, noFish: !d.noFish }))}
+        {chip(d.hot, tx("menu.f.hot"), () => set({ ...d, hot: !d.hot }))}
+        {chip(d.cheap, tx("menu.f.cheap"), () => set({ ...d, cheap: !d.cheap }))}
+      </div>
+      <label className="mt-5 block">
+        <span className="font-bold">{d.max ? tx("menu.f.max", { p: `€ ${d.max}` }) : tx("menu.f.any")}</span>
+        <input type="range" min={3} max={MAX + 1} step={1} value={d.max || MAX + 1} onChange={(e) => { const v = Number(e.target.value); set({ ...d, max: v > MAX ? 0 : v }); }} className="price-range mt-1" style={{ "--p": `${(((d.max || MAX + 1) - 3) / (MAX - 2)) * 100}%` } as React.CSSProperties} />
+      </label>
+      <p className="mt-4 font-bold">{tx("menu.f.avoid")}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {avoidable.map((k) => chip(d.avoid.includes(k), <>{ALLERGEN_NAMES[k][locale]} <span className="font-semibold opacity-60">{k}</span></>, () => set({ ...d, avoid: d.avoid.includes(k) ? d.avoid.filter((x) => x !== k) : [...d.avoid, k] }), k))}
+      </div>
+      {d.avoid.length > 0 && <p className="mt-3 max-w-[60ch] text-[0.95rem]">{tx("menu.f.note")}</p>}
+    </>
+  );
+  /** Filtry z telefonu wchodzą na listę dopiero tutaj, więc klikanie w nie nie przelicza całego menu. */
+  const use = (next: Filters) => {
+    setPanel(null);
+    const has = (g: Group) => menu.some((c) => groupOf(c.id) === g && !/^(aggiunt|sostituz)/.test(c.id) && c.items.some((it) => passes(c, it, next)));
+    if (activeCount(next) && !has(group)) {
+      const g = GROUPS.find(has);
+      if (g) pick(g);
+    }
+    if (next === f) return;
+    setF(next);
+    // wynik ma być widać od razu, od początku listy
+    if (phone) setTimeout(() => smoothScrollTo(sill.current), 260);
+  };
+  const apply = (
+    <>
+      <button type="button" className="btn bitten flex-[2]" onClick={() => use(d)}>{tx("menu.f.show", { n })} <Next /></button>
+      <button type="button" disabled={!activeCount(d)} className="btn bitten flex-1" style={{ "--btn": "var(--color-ink)" } as React.CSSProperties} onClick={() => set(NO_FILTERS)}>{tx("menu.f.clear")}</button>
+    </>
   );
 
   return (
@@ -355,7 +430,7 @@ export default function MenuSection() {
           </div>
 
           <AnimatePresence>
-            {(panel === "list" || panel === "filter") && (
+            {!phone && (panel === "list" || panel === "filter") && (
               <motion.div
                 key={panel}
                 data-lenis-prevent=""
@@ -365,50 +440,13 @@ export default function MenuSection() {
                 className="dough absolute inset-x-0 top-full max-h-[calc(100svh-6rem)] overflow-y-auto overscroll-contain shadow-[0_30px_40px_-24px_rgb(33_9_11/0.45)]"
               >
                 {panel === "list" ? (
-                  <div className="wrap grid gap-x-8 gap-y-6 pb-8 pt-3 sm:grid-cols-2 lg:grid-cols-5">
-                    {GROUPS.map((g, i) => (
-                      <motion.div key={g} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
-                        <p className="flex items-center gap-2.5 text-red">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`${GROUP_PHOTO[g]}-s.webp`} alt="" width={44} height={44} className="h-11 w-11 object-contain" />
-                          <span className="big text-[1.5rem]">{tx(`menu.g.${g}`)}</span>
-                        </p>
-                        <ul className="mt-1.5">
-                          {seen.filter((c) => groupOf(c.id) === g).map((c) => (
-                            <li key={c.id}>
-                              <button type="button" onClick={() => goCat(c)} aria-current={c === current ? "true" : undefined} className={`flex min-h-10 w-full items-baseline justify-between gap-3 border-b border-ink/10 py-2 text-left text-[1.05rem] font-semibold leading-snug hover:text-red ${c === current ? "text-red" : ""}`}>
-                                {catTitle(c.id, locale, c.title)}
-                                <span className="text-[0.85rem] tabular-nums opacity-50">{c.items.length}</span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </motion.div>
-                    ))}
-                  </div>
+                  <div className="wrap grid gap-x-8 gap-y-6 pb-8 pt-3 sm:grid-cols-2 lg:grid-cols-5">{index5}</div>
                 ) : (
                   <div className="wrap pb-6 pt-3"><div className="max-w-3xl">
                     <p className="big text-[1.7rem] text-red">{tx("menu.filter")}</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {tags.new > 0 && chip(f.only === "new", tx("menu.f.new"), () => setF({ ...f, only: f.only === "new" ? "" : "new" }))}
-                      {tags.offer > 0 && chip(f.only === "offer", tx("menu.f.offer"), () => setF({ ...f, only: f.only === "offer" ? "" : "offer" }))}
-                      {chip(f.noMeat, tx("menu.f.noMeat"), () => setF({ ...f, noMeat: !f.noMeat }))}
-                      {chip(f.noFish, tx("menu.f.noFish"), () => setF({ ...f, noFish: !f.noFish }))}
-                      {chip(f.hot, tx("menu.f.hot"), () => setF({ ...f, hot: !f.hot }))}
-                      {chip(f.cheap, tx("menu.f.cheap"), () => setF({ ...f, cheap: !f.cheap }))}
-                    </div>
-                    <label className="mt-5 block">
-                      <span className="font-bold">{f.max ? tx("menu.f.max", { p: `€ ${f.max}` }) : tx("menu.f.any")}</span>
-                      <input type="range" min={3} max={MAX + 1} step={1} value={f.max || MAX + 1} onChange={(e) => { const v = Number(e.target.value); setF({ ...f, max: v > MAX ? 0 : v }); }} className="price-range mt-1" style={{ "--p": `${(((f.max || MAX + 1) - 3) / (MAX - 2)) * 100}%` } as React.CSSProperties} />
-                    </label>
-                    <p className="mt-4 font-bold">{tx("menu.f.avoid")}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {avoidable.map((n) => chip(f.avoid.includes(n), <>{ALLERGEN_NAMES[n][locale]} <span className="font-semibold opacity-60">{n}</span></>, () => setF({ ...f, avoid: f.avoid.includes(n) ? f.avoid.filter((x) => x !== n) : [...f.avoid, n] }), n))}
-                    </div>
-                    {f.avoid.length > 0 && <p className="mt-3 max-w-[60ch] text-[0.95rem]">{tx("menu.f.note")}</p>}
+                    <div className="mt-4">{picks}</div>
                     <div className="dough sticky bottom-0 mt-4 flex gap-2.5 py-3">
-                      <button type="button" className="btn bitten flex-[2]" onClick={() => { setPanel(null); if (!count[group]) { const g = GROUPS.find((x) => count[x]); if (g) pick(g); } }}>{tx("menu.f.show", { n: total })} <Next /></button>
-                      <button type="button" disabled={!on} className="btn bitten flex-1" style={{ "--btn": "var(--color-ink)" } as React.CSSProperties} onClick={() => setF(NO_FILTERS)}>{tx("menu.f.clear")}</button>
+                      {apply}
                     </div>
                   </div></div>
                 )}
@@ -416,6 +454,11 @@ export default function MenuSection() {
             )}
           </AnimatePresence>
         </div>
+
+        <AnimatePresence>
+          {phone && panel === "filter" && <Sheet key="filter" title={tx("menu.filter")} close={() => use(draft)} foot={apply}>{picks}</Sheet>}
+          {phone && panel === "list" && <Sheet key="list" title={tx("menu.title")} close={() => setPanel(null)}><div className="grid gap-y-6">{index5}</div></Sheet>}
+        </AnimatePresence>
 
         <div className="wrap min-h-[70svh] pb-[8vh] pt-3">
           {words.length ? (

@@ -8,13 +8,13 @@ Next.js 16, React 19, Tailwind 4, GSAP (ScrollTrigger, MorphSVG), Framer Motion,
 
 Jeden kształt, nadgryzienie (`src/lib/bite.ts`), i jedno tło, które płynie przez całą stronę bez ostrych krawędzi.
 
-- **Ładowanie i przejście „Głodny…?"**: pizza znika kęs po kęsie, potem zjedzony zostaje cały ekran. Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
-- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, nad dachem gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
+- **Ładowanie i przejście „Głodny…?"**: kawałki pizzy znikają, dopóki strona się wczytuje. To HTML i CSS z serwera, więc rusza od pierwszej klatki i nie szarpie, gdy telefon jest zajęty. Potem ekran zostaje zjedzony od dołu trzema kęsami. Przy innych celach pod kurtyną pada nazwa miejsca, np. „Dojazd" (`site/Stage.tsx`)
+- **Hero**: zdjęcie klienta w warstwach, okna werandy zapalają się po kolei, za dachem ciepła łuna, wyżej gwiazdy i gwiazdozbiór w kształcie kawałka pizzy (`site/Hero.tsx`, `site/Stars.tsx`)
 - **Nagłówek**: w hero i w menu tylko jeden przycisk, dalej kapsuła z logo i „Menù". Pięć przycisków ze szkicu klienta, godziny i języki są w karcie, która wysuwa się z boku; zamyka ją dotknięcie strony albo odsunięcie palcem (`site/Header.tsx`)
 - **Tło**: gwiazdy → sos → ciasto → bazylia → ciasto → gwiazdy. `site/Flow.tsx` sam liczy przejście między sąsiednimi sekcjami, także gdy którąś ukryjesz. Faktury leżą w `src/app/tex`
 - **Składniki w locie** w przejściach między kolorami, tam gdzie nie ma tekstu (`site/Toss.tsx`)
 - **Opis klienta** jak relacja w telefonie: pięć ujęć, które same idą dalej, a nad tekstem nakrywa się stół. Przytrzymanie zatrzymuje, palec przesuwa, słowa z podkreśleniem to przyciski (`site/Story.tsx`)
-- **Menu**: pięć talerzy = pięć grup, rozwijana lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz (`site/MenuSection.tsx`, `lib/dietary.ts`)
+- **Menu**: pięć talerzy = pięć grup, lista kategorii, filtry (mięso, ryby, ostre, cena, alergeny) i szukanie w sześciu językach naraz. Na telefonie lista i filtry wjeżdżają jako okno od dołu (`site/MenuSection.tsx`, `site/Sheet.tsx`, `lib/dietary.ts`)
 - **„Ile masz głodu?"** układa zamówienie z żywego menu pod liczbę osób i ochotę (pizza, mięso, ryba, bez mięsa, bez mleka). Głód to kawałki pizzy, które znikają z talerza; można przesuwać suwak albo dotykać pizzy. Każde danie da się wymienić osobno, a dotknięte otwiera się w menu. Dopóki nikt nie dotknie, poziomy zmieniają się same (`site/Hunger.tsx`, `site/HungerPizza.tsx`, `site/HungerSlider.tsx`, `lib/hunger.ts`)
 - **Kontakt**: sama wiadomość, bez rezerwacji stolika. Kopertą jest pudełko z całą pizzą w 3D: każde pole dorzuca składnik, wiadomość pisze się na wieku, dotknięty kawałek ciągnie za sobą ser. Pudełko otwiera się, gdy widać go choć trochę, w stałym tempie także na wolnym telefonie; po wysłaniu wieko się zamyka i ląduje na nim pieczęć z imieniem (`site/box3d.ts`, `site/PizzaBox.tsx`, formularz w `site/Contact.tsx`)
 - **Informacje** w ramkach jak etykiety (`.label` w `globals.css`, `site/GoodToKnow.tsx`)
