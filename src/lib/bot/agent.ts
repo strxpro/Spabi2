@@ -244,7 +244,7 @@ export async function runAgent(opts: {
 
   const work = async () => {
     for (let step = 0; step < MAX_STEPS; step++) {
-      const res = await chat({ kind: "text", messages, tools: TOOLS, maxTokens: 6000 });
+      const res = await chat({ kind: "text", messages, tools: TOOLS, maxTokens: opts.text.length > 280 ? 5000 : 2200 });
       const calls = res.tool_calls ?? [];
       if (!calls.length) {
         answer = (res.content ?? "").trim();

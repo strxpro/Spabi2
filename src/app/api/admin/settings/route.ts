@@ -1,4 +1,5 @@
 import { adminClient, isAuthorized, isDevAuthorized } from "@/lib/adminServer";
+import { cleanReport } from "@/lib/report";
 
 /**
  * Ustawienia strony z panelu admina / super panelu (tabela site_settings,
@@ -50,6 +51,8 @@ function validate(key: string, value: unknown): { ok: true; value: unknown } | {
       .slice(0, MAX_URLS);
     return { ok: true, value: urls };
   }
+  // raport: dni, godzina i zawartość
+  if (key === "report") return { ok: true, value: cleanReport(value) };
   return { ok: false };
 }
 

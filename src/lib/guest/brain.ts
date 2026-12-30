@@ -165,7 +165,7 @@ export async function answer(opts: { site: SiteState; lang: Locale; section: str
       { role: "user", content: text },
     ];
     try {
-      const r = await chat({ kind: "text", messages, temperature: 0.4, maxTokens: 500 });
+      const r = await chat({ kind: "text", messages, temperature: 0.4, maxTokens: 900 });
       const clean = parse(r.content ?? "");
       if (clean.text) return { ...clean, dishes: named(site, lang, clean.text), ai: true };
     } catch (e) {

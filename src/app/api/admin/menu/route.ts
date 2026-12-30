@@ -1,4 +1,5 @@
 import { adminClient, isAuthorized } from "@/lib/adminServer";
+import { autoPhoto } from "@/lib/autoPhoto";
 
 /**
  * Edycja menu z panelu admina (service_role, chronione hasłem panelu).
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
       // stare wersje panelu nie znają tych pól: bez nich zostaje to, co jest w bazie
       ...("photo_url" in payload ? { photo_url: payload.photo_url || null } : {}),
       ...("hidden" in payload ? { hidden: Boolean(payload.hidden) } : {}),
+      ...("tag" in payload ? { tag: payload.tag === "new" || payload.tag === "offer" ? payload.tag : null, old_price: payload.tag === "offer" ? payload.old_price || null : null } : {}),
       updated_at: new Date().toISOString(),
     };
     const q = payload.id
@@ -67,9 +69,19 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, item: data });
   }
 
+  // zdjęcie dobrane przez stronę: najbliższe danie z karty, a pizza z ułożonymi dodatkami
+  if (action === "auto_photo") {
+    const { data: r } = await db.from("menu_items").select("id,name,ing,category_id").eq("id", payload.id).limit(1);
+    if (!r?.[0]) return Response.json({ ok: false, error: "not-found" }, { status: 404 });
+    const url = await autoPhoto(db, new URL(request.url).origin, r[0].category_id, { name: r[0].name, ing: r[0].ing ?? undefined });
+    const { data, error } = await db.from("menu_items").update({ photo_url: url, updated_at: new Date().toISOString() }).eq("id", payload.id).select().single();
+    if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    return Response.json({ ok: true, item: data });
+  }
+
   // szybka zmiana pojedynczych pól (np. cena wprost z listy pozycji)
   if (action === "patch_item") {
-    const allowed = ["price", "note", "name", "sort", "allergens", "ing", "category_id", "hidden", "photo_url"] as const;
+    const allowed = ["price", "note", "name", "sort", "allergens", "ing", "category_id", "hidden", "photo_url", "tag", "old_price"] as const;
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     for (const k of allowed) if (k in payload) patch[k] = payload[k];
     const { data, error } = await db

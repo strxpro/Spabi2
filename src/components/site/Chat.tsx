@@ -196,13 +196,12 @@ export default function Chat({ at, here, home, tips, setTips, close, ping }: {
     if (PREVIEW) return setLines((p) => [...p, { id: `p${Date.now()}`, who: "ai", text: tx("chat.err"), acts: ["call"] }]);
     setWait(true);
     const r = await fetch("/api/chat", { method: "POST", headers: headers(), body: JSON.stringify({ text: t, lang: locale, section: here, tip: said || undefined }) }).catch(() => null);
-    const j = (await r?.json().catch(() => null)) as { ok: boolean; token?: string; id?: number; text?: string; dishes?: Dish[]; acts?: string[]; gate?: boolean; human?: boolean; error?: string } | null;
+    const j = (await r?.json().catch(() => null)) as { ok: boolean; token?: string; text?: string; dishes?: Dish[]; acts?: string[]; gate?: boolean; human?: boolean; error?: string } | null;
     setWait(false);
     keep(j?.token);
     if (j?.ok) {
-      if (j.id) seen.current = Math.max(seen.current, j.id);
       setHuman(Boolean(j.human));
-      if (j.text) setLines((p) => [...p, { id: `s${j.id}`, who: "ai", text: j.text!, dishes: j.dishes, acts: j.acts, fresh: true }]);
+      if (j.text) setLines((p) => [...p, { id: `a${Date.now()}`, who: "ai", text: j.text!, dishes: j.dishes, acts: j.acts, fresh: true }]);
       if (j.gate) setTimeout(() => setGate("mail"), 900);
       return;
     }

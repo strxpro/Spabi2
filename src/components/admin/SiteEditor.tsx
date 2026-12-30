@@ -16,7 +16,7 @@ import VoiceDesk from "./VoiceDesk";
  */
 
 export type Api = (path: string, init?: RequestInit) => Promise<{ status: number; json: Record<string, unknown> }>;
-type Save = (patch: Record<string, unknown>, done?: string) => Promise<boolean>;
+export type Save = (patch: Record<string, unknown>, done?: string) => Promise<boolean>;
 
 const PAGES = [
   { id: "voce", label: "Voce" },
@@ -118,7 +118,7 @@ export default function SiteEditor({ api, secret }: { api: Api; secret: string }
   );
 }
 
-function Switch({ on, label, hint, set }: { on: boolean; label: string; hint: string; set: (v: boolean) => void }) {
+export function Switch({ on, label, hint, set }: { on: boolean; label: string; hint: string; set: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex w-full items-center gap-4 border-t border-ink/10 py-4 text-left first:border-0">
       <span className="min-w-0 flex-1">
@@ -132,7 +132,7 @@ function Switch({ on, label, hint, set }: { on: boolean; label: string; hint: st
   );
 }
 
-const SECTION_LABEL: Record<SectionId, [string, string]> = {
+export const SECTION_LABEL: Record<SectionId, [string, string]> = {
   story: ["Benvenuti", "La descrizione del locale"],
   photos: ["Foto dei piatti", "Foto indicative create al computer. Le foto vere che carichi tu si vedono sempre"],
   hunger: ["Quanta fame hai?", "Propone cosa ordinare dal menù"],
@@ -145,7 +145,7 @@ const SECTION_LABEL: Record<SectionId, [string, string]> = {
   cta: ["Pulsante in basso", "Cambia con la sezione"],
 };
 
-function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags: Record<string, unknown>; setFlag: (k: string, v: boolean) => void }) {
+export function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags: Record<string, unknown>; setFlag: (k: string, v: boolean) => void }) {
   const locked = flags.construction_gate === true;
   return (
     <div className="grid gap-4">
@@ -173,7 +173,7 @@ function Access({ c, save, flags, setFlag }: { c: SiteContent; save: Save; flags
   );
 }
 
-function Texts({ c, save, api }: { c: SiteContent; save: Save; api: Api }) {
+export function Texts({ c, save, api }: { c: SiteContent; save: Save; api: Api }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>("story");
   const list = useMemo(() => {
@@ -270,7 +270,7 @@ const ACTIONS: Record<ButtonAction, string> = {
   hours: "Mostra gli orari", hunger: "Va a «Quanta fame hai?»", order: "Apre l'ordine online", link: "Apre un link",
 };
 
-function Buttons({ c, save, api }: { c: SiteContent; save: Save; api: Api }) {
+export function Buttons({ c, save, api }: { c: SiteContent; save: Save; api: Api }) {
   const [b, setB] = useState<SiteButton[]>(() => {
     const cur = structuredClone(c.buttons?.length ? c.buttons : DEFAULT_BUTTONS);
     while (cur.length < 5) cur.push({ label: { it: "" }, action: "link", on: false, url: "" });
@@ -312,7 +312,7 @@ function Buttons({ c, save, api }: { c: SiteContent; save: Save; api: Api }) {
 
 const DAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
 
-function Hours({ c, save }: { c: SiteContent; save: Save }) {
+export function Hours({ c, save }: { c: SiteContent; save: Save }) {
   const [h, setH] = useState<Record<string, Range[]>>(() => structuredClone({ ...DEFAULT_HOURS, ...c.hours }));
   const set = (d: number, r: Range[]) => setH({ ...h, [d]: r });
   const bad = Object.values(h).some((rs) => rs.some(([a, b]) => !a || !b || a >= b));
@@ -352,7 +352,7 @@ const INFO: Record<keyof Info, [string, string?]> = {
   company: ["Ragione sociale", "Il nome vero dell'azienda, per il fondo pagina e la privacy"], vat: ["Partita IVA", "Obbligatoria sul sito in Italia. Vuota: non si vede"],
 };
 
-function Data({ c, save }: { c: SiteContent; save: Save }) {
+export function Data({ c, save }: { c: SiteContent; save: Save }) {
   const [v, setV] = useState<Info>({ ...DEFAULT_INFO, ...c.info });
   return (
     <div className={`${box} grid gap-4 sm:grid-cols-2`}>
@@ -403,7 +403,7 @@ export async function uploadPhoto(file: File, secret: string): Promise<string> {
   return j.url;
 }
 
-function Photos({ c, save, secret, say }: { c: SiteContent; save: Save; secret: string; say: (t: string) => void }) {
+export function Photos({ c, save, secret, say }: { c: SiteContent; save: Save; secret: string; say: (t: string) => void }) {
   const [busy, setBusy] = useState<ImageKey | null>(null);
   const pick = async (k: ImageKey, f?: File) => {
     if (!f) return;
@@ -449,7 +449,7 @@ const COLOR: Record<ColorKey, [string, string]> = {
   amber: ["Lampade", "Il segno «aperti ora»"],
 };
 
-function Colors({ c, save }: { c: SiteContent; save: Save }) {
+export function Colors({ c, save }: { c: SiteContent; save: Save }) {
   const [v, setV] = useState<Record<ColorKey, string>>({ ...DEFAULT_COLORS, ...c.colors });
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lum = (h: string) => {

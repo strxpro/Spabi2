@@ -16,7 +16,7 @@ import "server-only";
  *  GEMINI_MODEL, gdy dostawca wycofa któryś — bez zmiany kodu.
  */
 
-const GROQ = "https://api.groq.com/openai/v1";
+const GROQ = process.env.AI_BASE_URL || "https://api.groq.com/openai/v1";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };

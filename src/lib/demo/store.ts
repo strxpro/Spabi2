@@ -1,5 +1,6 @@
 import "server-only";
 import { MENU } from "@/lib/menuData";
+import { samples } from "./samples";
 
 /**
  * PAMIĘĆ WERSJI DEMO. Jeden plik JSON zamiast bazy: na Vercelu w prywatnym magazynie Blob,
@@ -7,7 +8,9 @@ import { MENU } from "@/lib/menuData";
  */
 
 export type Row = Record<string, unknown>;
-export type State = { seq: number; t: Record<string, Row[]> };
+export type State = { v?: number; seq: number; t: Record<string, Row[]> };
+/** Podniesienie numeru zaczyna demo od nowa z aktualną kartą i przykładami. */
+const SEED = 3;
 
 const PATH = "demo/db.json";
 const onBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
@@ -33,7 +36,8 @@ export function seed(): State {
   const settings: Row[] = Object.entries({ ordering_enabled: false, gallery_enabled: false, gallery_photos: [], construction_gate: false, reports_enabled: true, notifications_enabled: true }).map(
     ([key, value]) => ({ key, value, updated_at: now })
   );
-  return { seq: id, t: { menu_categories: cats, menu_items: items, site_settings: settings } };
+  const extra = samples(() => id++);
+  return { v: SEED, seq: id, t: { menu_categories: cats, menu_items: items, site_settings: settings, ...extra } };
 }
 
 /** Skompresowana odpowiedź niesie „słaby" znacznik W/"…", a zapis warunkowy przyjmuje tylko mocny. */
@@ -45,11 +49,13 @@ async function pull(prev?: Mem): Promise<Mem> {
     const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: prev?.etag });
     if (!r) return { s: seed(), at: Date.now() };
     if (r.statusCode === 304 && prev) return { ...prev, at: Date.now() };
-    return { s: JSON.parse(await new Response(r.stream).text()) as State, etag: strong(r.blob.etag), at: Date.now() };
+    const s = JSON.parse(await new Response(r.stream).text()) as State;
+    return { s: s.v === SEED ? s : seed(), etag: strong(r.blob.etag), at: Date.now() };
   }
   const fs = await import("node:fs/promises");
   const raw = await fs.readFile(FILE, "utf8").catch(() => "");
-  return { s: raw ? (JSON.parse(raw) as State) : seed(), at: Date.now() };
+  const s = raw ? (JSON.parse(raw) as State) : null;
+  return { s: s?.v === SEED ? s : seed(), at: Date.now() };
 }
 
 /** Odczyt: ta sama kopia przez chwilę, żeby jedno wejście na stronę nie pytało magazynu kilka razy. */
@@ -62,22 +68,44 @@ export async function readState(fresh = false): Promise<State> {
 
 export const demoEtag = () => G.__spabiDemo?.etag;
 
-let line: Promise<unknown> = Promise.resolve();
+type Job = { change: (s: State) => unknown; ok: (v: unknown) => void; bad: (e: unknown) => void };
+const jobs: Job[] = [];
+let busy = false;
 
-/** Zapis bez kolizji: gdy ktoś zapisał w międzyczasie, bierzemy świeżą kopię i powtarzamy zmianę. */
+/**
+ * Zapis bez kolizji: gdy ktoś zapisał w międzyczasie, bierzemy świeżą kopię i powtarzamy zmianę.
+ * Zmiany, które przyszły razem, idą jednym zapisem: czat nie czeka na każdą z osobna.
+ */
 export function writeState<T>(change: (s: State) => T): Promise<T> {
-  const job = line.then(async () => {
+  return new Promise<T>((ok, bad) => {
+    jobs.push({ change, ok: ok as (v: unknown) => void, bad });
+    if (!busy) void drain();
+  });
+}
+
+async function drain() {
+  busy = true;
+  await Promise.resolve();
+  while (jobs.length) {
+    const now = jobs.splice(0);
     let last: unknown;
-    for (let i = 0; i < 6; i++) {
-      const m = await pull(i < 2 ? G.__spabiDemo : undefined);
-      if (i > 1 && onBlob()) {
-        // znacznik z pobrania nie pasuje: pytamy o niego wprost
-        const { head } = await import("@vercel/blob");
-        m.etag = strong((await head(PATH).catch(() => null))?.etag) ?? m.etag;
-      }
-      const s = structuredClone(m.s);
-      const out = change(s);
+    let done = false;
+    for (let i = 0; i < 6 && !done; i++) {
       try {
+        const m = await pull(i < 2 ? G.__spabiDemo : undefined);
+        if (i > 1 && onBlob()) {
+          // znacznik z pobrania nie pasuje: pytamy o niego wprost
+          const { head } = await import("@vercel/blob");
+          m.etag = strong((await head(PATH).catch(() => null))?.etag) ?? m.etag;
+        }
+        const s = structuredClone(m.s);
+        const out = now.map((j) => {
+          try {
+            return { v: j.change(s) };
+          } catch (e) {
+            return { e };
+          }
+        });
         if (onBlob()) {
           const { put } = await import("@vercel/blob");
           const r = await put(PATH, JSON.stringify(s), { access: "private", allowOverwrite: Boolean(m.etag), ifMatch: m.etag, contentType: "application/json", cacheControlMaxAge: 60 });
@@ -87,18 +115,20 @@ export function writeState<T>(change: (s: State) => T): Promise<T> {
           await fs.writeFile(FILE, JSON.stringify(s));
           G.__spabiDemo = { s, at: Date.now() };
         }
-        return out;
+        done = true;
+        now.forEach((j, k) => ("e" in out[k] ? j.bad(out[k].e) : j.ok(out[k].v)));
       } catch (e) {
         last = e;
         G.__spabiDemo = undefined;
         await new Promise((r) => setTimeout(r, 60 + Math.random() * 160 * (i + 1)));
       }
     }
-    console.error("[demo] zapis", last);
-    throw last;
-  });
-  line = job.catch(() => undefined);
-  return job;
+    if (!done) {
+      console.error("[demo] zapis", last);
+      now.forEach((j) => j.bad(last));
+    }
+  }
+  busy = false;
 }
 
 /** Zdjęcia dodane w demo. */
