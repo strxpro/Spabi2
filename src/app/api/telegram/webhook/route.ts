@@ -174,6 +174,7 @@ async function handleMessage(msg: TgMessage, origin: string) {
     // 📷 foto → bucket „media"
     const photoId = msg.photo?.at(-1)?.file_id ?? (msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : undefined);
     let imageDataUrl: string | undefined;
+    let photo: string | undefined;
     if (photoId) {
       const saved = await savePhoto(db, chatId, photoId);
       if ("error" in saved) return sendText(chatId, saved.error);
@@ -183,12 +184,13 @@ async function handleMessage(msg: TgMessage, origin: string) {
         return sendText(chatId, "<b>📷 Foto ricevuta!</b>\nCosa ne faccio?", photoMarkup(saved.id));
       }
       imageDataUrl = saved.dataUrl;
+      photo = saved.url;
       userText = `[FOTO: ${saved.url}]\n${userText}`;
     }
 
     if (!userText) return;
-    const answer = await runAgent({ db, chatId, origin, text: userText, imageDataUrl });
-    await deliver(chatId, answer, msg.chat.type);
+    const answer = await runAgent({ db, chatId, origin, text: userText, imageDataUrl, meta: { via: "telegram", voice: Boolean(voice), photo } });
+    await deliver(chatId, answer, msg.chat.type, origin);
   } catch (e) {
     console.error("[tg] agent", e);
     await sendText(chatId, "⚠️ <b>Ops, l'AI è momentaneamente occupata.</b>\nRiprova tra qualche secondo 🙏");
@@ -201,7 +203,7 @@ async function handleMessage(msg: TgMessage, origin: string) {
 async function quickScreen(db: SupabaseClient, cmd: string | undefined, text: string, chatId: number, origin: string) {
   if (cmd === "start" || cmd === "help" || cmd === "menu" || text === KB.help) return { text: HELP, markup: mainKeyboard };
   if (text === KB.examples || cmd === "esempi") return examplesPanel();
-  if (text === KB.admin || cmd === "admin") return adminPanel();
+  if (text === KB.admin || cmd === "admin") return adminPanel(origin);
   if (cmd === "stato" || text === KB.switches) return switchesPanel(db);
   if (cmd === "oggi" || text === KB.report) return { text: await buildReport(db) };
   if (text === KB.messages) return messagesView(db);
@@ -314,7 +316,7 @@ async function handleCallback(cb: Callback, origin: string) {
       await editMarkup(chatId, msgId);
       if (arg === "y") {
         await answerCallback(cb.id, "⏳ Applico…");
-        return sendText(chatId, await applyPending(db, chatId, origin), kbFor(cb.message?.chat.type ?? "private"));
+        return sendText(chatId, (await applyPending(db, chatId, origin)).html, kbFor(cb.message?.chat.type ?? "private"));
       }
       if (arg === "n") {
         await closePending(db, chatId, "CANCELLED");
@@ -347,8 +349,8 @@ async function runAndReply(db: SupabaseClient, chatId: number, origin: string, t
   await sendTyping(chatId);
   const typing = setInterval(() => void sendTyping(chatId), 4500);
   try {
-    const a = await runAgent({ db, chatId, origin, text, imageDataUrl });
-    await deliver(chatId, a, chatType);
+    const a = await runAgent({ db, chatId, origin, text, imageDataUrl, meta: { via: "telegram", photo: text.match(/\[FOTO:\s*([^\]\s]+)/)?.[1] } });
+    await deliver(chatId, a, chatType, origin);
   } catch (e) {
     console.error("[tg] agent", e);
     await sendText(chatId, "⚠️ <b>Ops, l'AI è momentaneamente occupata.</b>\nRiprova tra qualche secondo 🙏");
@@ -359,12 +361,12 @@ async function runAndReply(db: SupabaseClient, chatId: number, origin: string, t
 
 const NL = String.fromCharCode(10);
 
-/** Wysyła wynik agenta: plan zmian → ✅/✏️/❌, admin → link + hasło, reszta → opcje. */
-async function deliver(chatId: number, a: AgentResult, chatType: string) {
+/** Wysyła wynik agenta: plan zmian → ✅/✏️/❌, admin → jednorazowe wejście, reszta → opcje. */
+async function deliver(chatId: number, a: AgentResult, chatType: string, origin: string) {
   if (a.pending) await sendText(chatId, a.text, confirmMarkup);
   else await sendText(chatId, a.text, optionsMarkup(a.options) ?? kbFor(chatType));
   if (a.admin) {
-    const p = adminPanel();
+    const p = await adminPanel(origin);
     await sendText(chatId, p.text, p.markup);
   }
 }

@@ -39,7 +39,7 @@ export type FlagKey = keyof typeof FLAGS;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 
 /** „9.5" / "9,50 €" / 9 → „9,50" (format karty). */
-function normPrice(v: unknown): string | null {
+export function normPrice(v: unknown): string | null {
   const s = str(v).replace(/€/g, "").replace(/\s/g, "");
   if (!s) return null;
   const n = Number(s.replace(",", "."));
@@ -48,7 +48,7 @@ function normPrice(v: unknown): string | null {
 }
 
 /** Składniki: znane tokeny (tłumaczone na 6 języków) albo zwykły tekst po włosku. */
-function normIng(v: unknown): string[] | null {
+export function normIng(v: unknown): string[] | null {
   const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(/,|\n/) : null;
   if (!list) return null;
   return list
@@ -65,7 +65,7 @@ const slugify = (s: string) =>
 
 const isPizzaCat = (c: string) => c.startsWith("pizze") || c === "calzoni";
 
-type Item = {
+export type Item = {
   id: number; category_id: string; name: string; ing: string[] | null; price: string | null;
   note: string | null; slug: string | null; hidden?: boolean | null; photo_url?: string | null; sort: number; tag?: string | null; old_price?: string | null;
 };
@@ -89,11 +89,11 @@ function diffLine(before: Item | undefined, after: Item): string {
   return `#${after.id} ${after.name}: ${ch.length ? ch.join(" · ") : "nessun cambiamento"}`;
 }
 
-const DAYS_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
-const SECTION_IT: Record<string, string> = { story: "Benvenuti", photos: "Foto dei piatti", hunger: "Quanta fame hai?", menu: "Menù", where: "Dove siamo", contact: "Contatti", news: "Newsletter", chat: "Assistente AI per gli ospiti", tips: "Nuvolette con i consigli", cta: "Pulsante in basso" };
+export const DAYS_IT = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+export const SECTION_IT: Record<string, string> = { story: "Benvenuti", photos: "Foto dei piatti", hunger: "Quanta fame hai?", menu: "Menù", where: "Dove siamo", contact: "Contatti", news: "Newsletter", chat: "Assistente AI per gli ospiti", tips: "Nuvolette con i consigli", cta: "Pulsante in basso" };
 
 /** „9", „9.30", „09:30" → „09:30". null = zły zapis, [] = zamknięte. */
-function normRanges(v: unknown): Range[] | null {
+export function normRanges(v: unknown): Range[] | null {
   if (!Array.isArray(v)) return null;
   const hm = (x: unknown) => {
     const m = str(x).match(/^(\d{1,2})(?:[:.](\d{2}))?$/);
@@ -621,7 +621,7 @@ export const MUTATING = new Set([
 
 export type PlannedCall = { name: string; args: string };
 
-const SETTING_IT: Record<string, [string, string]> = {
+export const SETTING_IT: Record<string, [string, string]> = {
   ordering_enabled: ["🛵 Accendo gli ordini online", "🛵 Spengo gli ordini online"],
   construction_gate: ["🔒 BLOCCO il sito (pagina con password)", "🔓 SBLOCCO il sito (aperto a tutti)"],
   gallery_enabled: ["🖼 Mostro la galleria foto", "🖼 Nascondo la galleria foto"],

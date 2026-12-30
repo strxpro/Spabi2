@@ -1,4 +1,6 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
+import { adminClient } from "@/lib/adminServer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { esc, type InlineButton, type Markup } from "./telegram";
 import { FLAGS, type FlagKey } from "./tools";
@@ -231,20 +233,16 @@ export function examplesPanel(): { text: string; markup: Markup } {
   };
 }
 
-/** Link + hasło do panelu admina (tylko dla zalogowanych czatów obsługi). */
-export function adminPanel(): { text: string; markup: Markup } {
-  const url = "https://www.spabinext.com/admin";
-  const pass = process.env.ORDER_ADMIN_SECRET ?? "";
+/** Wejście do panelu jednym dotknięciem: link działa raz i tylko przez 10 minut, hasło nigdy nie trafia do czatu. */
+export async function adminPanel(origin: string): Promise<{ text: string; markup: Markup }> {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL && !/localhost|127\./.test(origin) ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : origin;
+  const db = adminClient();
+  const token = randomBytes(24).toString("base64url");
+  const { error } = db ? await db.from("admin_links").insert({ token, expires_at: new Date(Date.now() + 10 * 60_000).toISOString() }) : { error: true };
+  const url = `${host}/admin${error ? "" : `?k=${token}`}`;
   return {
-    text: [
-      "<b>🔐 Pannello admin</b>",
-      "",
-      `🌐 ${url}`,
-      pass ? `🔑 Password: <code>${esc(pass)}</code> <i>(tocca per copiarla)</i>` : "⚠️ Password non impostata sul server",
-      "",
-      "<i>Lì trovi ordini, messaggi, menu e la scheda «Sito» per cambiare testi, foto, orari e colori.</i>",
-    ].join(NL),
-    markup: { inline_keyboard: [[{ text: "🔐 Apri il pannello admin", url }]] },
+    text: ["<b>🔐 Pannello</b>", "", error ? "Entra con la tua password." : "Tocca e sei dentro, senza password.", error ? "" : "<i>Il link vale una volta sola, per 10 minuti.</i>"].filter(Boolean).join(NL),
+    markup: { inline_keyboard: [[{ text: "Apri il pannello", url }]] },
   };
 }
 

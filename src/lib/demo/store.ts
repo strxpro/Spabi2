@@ -36,13 +36,16 @@ export function seed(): State {
   return { seq: id, t: { menu_categories: cats, menu_items: items, site_settings: settings } };
 }
 
+/** Skompresowana odpowiedź niesie „słaby" znacznik W/"…", a zapis warunkowy przyjmuje tylko mocny. */
+const strong = (e?: string) => e?.replace(/^W\//, "").replace(/-(gzip|br|zstd)(?="$)/, "");
+
 async function pull(prev?: Mem): Promise<Mem> {
   if (onBlob()) {
     const { get } = await import("@vercel/blob");
     const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: prev?.etag });
     if (!r) return { s: seed(), at: Date.now() };
     if (r.statusCode === 304 && prev) return { ...prev, at: Date.now() };
-    return { s: JSON.parse(await new Response(r.stream).text()) as State, etag: r.blob.etag, at: Date.now() };
+    return { s: JSON.parse(await new Response(r.stream).text()) as State, etag: strong(r.blob.etag), at: Date.now() };
   }
   const fs = await import("node:fs/promises");
   const raw = await fs.readFile(FILE, "utf8").catch(() => "");
@@ -57,6 +60,8 @@ export async function readState(fresh = false): Promise<State> {
   return G.__spabiDemo.s;
 }
 
+export const demoEtag = () => G.__spabiDemo?.etag;
+
 let line: Promise<unknown> = Promise.resolve();
 
 /** Zapis bez kolizji: gdy ktoś zapisał w międzyczasie, bierzemy świeżą kopię i powtarzamy zmianę. */
@@ -64,14 +69,19 @@ export function writeState<T>(change: (s: State) => T): Promise<T> {
   const job = line.then(async () => {
     let last: unknown;
     for (let i = 0; i < 6; i++) {
-      const m = await pull(G.__spabiDemo);
+      const m = await pull(i < 2 ? G.__spabiDemo : undefined);
+      if (i > 1 && onBlob()) {
+        // znacznik z pobrania nie pasuje: pytamy o niego wprost
+        const { head } = await import("@vercel/blob");
+        m.etag = strong((await head(PATH).catch(() => null))?.etag) ?? m.etag;
+      }
       const s = structuredClone(m.s);
       const out = change(s);
       try {
         if (onBlob()) {
           const { put } = await import("@vercel/blob");
           const r = await put(PATH, JSON.stringify(s), { access: "private", allowOverwrite: Boolean(m.etag), ifMatch: m.etag, contentType: "application/json", cacheControlMaxAge: 60 });
-          G.__spabiDemo = { s, etag: r.etag, at: Date.now() };
+          G.__spabiDemo = { s, etag: strong(r.etag), at: Date.now() };
         } else {
           const fs = await import("node:fs/promises");
           await fs.writeFile(FILE, JSON.stringify(s));
